@@ -8,9 +8,9 @@
   "types": "dist/gesture-sdk.d.ts",
   "exports": {
     ".": {
+      "types": "./dist/gesture-sdk.d.ts",
       "import": "./dist/gesture-sdk.esm.js",
-      "require": "./dist/gesture-sdk.umd.js",
-      "types": "./dist/gesture-sdk.d.ts"
+      "require": "./dist/gesture-sdk.umd.js"
     }
   },
   "files": [
@@ -23,9 +23,9 @@
     "API_DOCS.md"
   ],
   "scripts": {
-    "build:tsc": "tsc",
-    "build:bundle": "rollup -c rollup.config.js",
-    "build": "tsc && rollup -c rollup.config.js",
+    "build:tsc": "tsc --noEmit",
+    "build:bundle": "tsup",
+    "build": "tsup",
     "verify": "npx tsx tests/verify.test.ts && npx tsx tests/verifySwipe.test.ts && npx tsx tests/sdk.test.ts",
     "serve-https": "node scripts/serve-https.js"
   },
@@ -50,6 +50,7 @@
     "rollup-plugin-dts": "^6.2.1",
     "selfsigned": "^5.5.0",
     "tslib": "^2.8.1",
+    "tsup": "^8.5.1",
     "typescript": "^5.9.3"
   }
 }
