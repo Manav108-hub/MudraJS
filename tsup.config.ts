@@ -2,10 +2,10 @@ import { defineConfig } from "tsup";
 
 export default defineConfig({
   entry: {
-    "gesture-sdk": "src/index.ts",
+    "mudra": "src/index.ts",
   },
   format: ["esm", "iife"],
-  globalName: "GestureSDK",
+  globalName: "Mudra",
   dts: true,
   sourcemap: true,
   clean: true,

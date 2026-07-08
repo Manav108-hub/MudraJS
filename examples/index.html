@@ -218,153 +218,10 @@
       src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"
       crossorigin="anonymous"
     ></script>
+    <!-- Mudra Library -->
+    <script src="../dist/mudra.umd.js"></script>
 
     <script>
-      // =================================================================
-      // SDK Core (inline until Rollup bundle is available)
-      // =================================================================
-
-      // --- Geometry ---
-      function sdkDistance(a, b) {
-        const dx = a.x - b.x, dy = a.y - b.y, dz = (a.z || 0) - (b.z || 0);
-        return Math.sqrt(dx * dx + dy * dy + dz * dz);
-      }
-
-      function sdkAngleAt(a, b, c) {
-        const v1 = { x: a.x - b.x, y: a.y - b.y, z: (a.z || 0) - (b.z || 0) };
-        const v2 = { x: c.x - b.x, y: c.y - b.y, z: (c.z || 0) - (b.z || 0) };
-        const dot = v1.x * v2.x + v1.y * v2.y + v1.z * v2.z;
-        const m1 = Math.sqrt(v1.x ** 2 + v1.y ** 2 + v1.z ** 2);
-        const m2 = Math.sqrt(v2.x ** 2 + v2.y ** 2 + v2.z ** 2);
-        if (m1 === 0 || m2 === 0) return 0;
-        return (Math.acos(Math.min(1, Math.max(-1, dot / (m1 * m2)))) * 180) / Math.PI;
-      }
-
-      function sdkPalmSize(lm) { return sdkDistance(lm[0], lm[9]); }
-
-      // --- Finger state ---
-      const EXTEND_THRESH = 160, CURL_THRESH = 100, THUMB_RATIO = 0.65;
-      const JOINTS = { index: [5,6,8], middle: [9,10,12], ring: [13,14,16], pinky: [17,18,20] };
-
-      function thumbExtendRatio(lm) {
-        const s = sdkPalmSize(lm);
-        return s === 0 ? 0 : sdkDistance(lm[4], lm[5]) / s;
-      }
-      function isFingerExtended(lm, f) {
-        if (f === "thumb") return thumbExtendRatio(lm) > THUMB_RATIO;
-        const [m, p, t] = JOINTS[f];
-        return sdkAngleAt(lm[m], lm[p], lm[t]) > EXTEND_THRESH;
-      }
-      function isFingerCurled(lm, f) {
-        if (f === "thumb") return thumbExtendRatio(lm) <= THUMB_RATIO;
-        const [m, p, t] = JOINTS[f];
-        return sdkAngleAt(lm[m], lm[p], lm[t]) < CURL_THRESH;
-      }
-      function fingerAngle(lm, f) {
-        const [m, p, t] = JOINTS[f];
-        return sdkAngleAt(lm[m], lm[p], lm[t]);
-      }
-
-      // --- Static classifiers ---
-      function isOpenPalm(lm) { return ["thumb","index","middle","ring","pinky"].every(f => isFingerExtended(lm, f)); }
-      function isFist(lm) { return ["thumb","index","middle","ring","pinky"].every(f => isFingerCurled(lm, f)); }
-      function classifyStaticGesture(lm) {
-        if (isOpenPalm(lm)) return "OpenPalm";
-        if (isFist(lm)) return "Fist";
-        return null;
-      }
-
-      // --- Dynamic engine ---
-      class FrameBuffer {
-        constructor(w = 600) { this.windowMs = w; this.frames = []; }
-        push(f) { this.frames.push(f); while (this.frames.length && f.timestamp - this.frames[0].timestamp > this.windowMs) this.frames.shift(); }
-        getFrames() { return this.frames; }
-        clear() { this.frames = []; }
-      }
-
-      function computeTrajectory(frames) {
-        if (frames.length < 2) return null;
-        const first = frames[0].landmarks[0], last = frames[frames.length-1].landmarks[0];
-        const dur = frames[frames.length-1].timestamp - frames[0].timestamp;
-        if (dur <= 0) return null;
-        const dx = last.x-first.x, dy = last.y-first.y;
-        const net = sdkDistance(first, last), speed = net/(dur/1000);
-        const dir = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
-        let pLen = 0;
-        for (let i = 1; i < frames.length; i++) pLen += sdkDistance(frames[i-1].landmarks[0], frames[i].landmarks[0]);
-        return { netDistance: net, speed, direction: dir, straightness: pLen > 0 ? net/pLen : 0 };
-      }
-
-      function classifySwipe(buffer) {
-        const t = computeTrajectory(buffer.getFrames());
-        if (!t) return null;
-        if (t.direction !== "left" && t.direction !== "right") return null;
-        if (t.netDistance < 0.25 || t.speed < 0.8 || t.straightness < 0.75) return null;
-        return t.direction === "left" ? "SwipeLeft" : "SwipeRight";
-      }
-
-      class DynamicEngine {
-        constructor(bufferWindowMs = 600, cooldownMs = 700) { this.buffer = new FrameBuffer(bufferWindowMs); this.lastFired = null; this.cooldown = cooldownMs; }
-        process(frame) {
-          if (this.lastFired !== null && frame.timestamp - this.lastFired < this.cooldown) {
-            this.buffer.clear();
-            return null;
-          }
-          this.buffer.push(frame);
-          const g = classifySwipe(this.buffer);
-          if (g) { this.lastFired = frame.timestamp; this.buffer.clear(); return g; }
-          return null;
-        }
-        reset() { this.buffer.clear(); }
-      }
-
-      // --- GestureSDK ---
-      class GestureSDK {
-        constructor(opts = {}) {
-          this.dynamic = new DynamicEngine(opts.bufferWindowMs ?? 600, opts.cooldownMs ?? 700);
-          this._listeners = {};
-          this.lastStatic = null;
-          this.lastStaticAt = 0;
-          this.debounce = opts.staticDebounceMs || 300;
-          this.handPresent = false;
-          this.presCount = 0;
-          this.absCount = 0;
-          this.handFoundThreshold = opts.handFoundHysteresis || 3;
-          this.handLostThreshold = opts.handLostHysteresis || 5;
-        }
-        on(evt, cb) { if (!this._listeners[evt]) this._listeners[evt] = []; this._listeners[evt].push(cb); return this; }
-        off(evt, cb) { const a = this._listeners[evt]; if (a) this._listeners[evt] = a.filter(c => c !== cb); return this; }
-        _emit(evt, data) { (this._listeners[evt] || []).forEach(cb => cb(data)); }
-        processFrame(lm, ts, handedness, confidence) {
-          if (!lm || lm.length < 21) {
-            this.presCount = 0; this.absCount++;
-            if (this.handPresent && this.absCount >= this.handLostThreshold) {
-              this.handPresent = false; this.lastStatic = null; this.dynamic.reset(); this._emit("handLost");
-            }
-            return;
-          }
-          this.absCount = 0; this.presCount++;
-          if (!this.handPresent && this.presCount >= this.handFoundThreshold) { this.handPresent = true; this._emit("handFound"); }
-          if (!this.handPresent) return;
-
-          const sg = classifyStaticGesture(lm);
-          if (sg) {
-            if (sg !== this.lastStatic || ts - this.lastStaticAt >= this.debounce) {
-              this.lastStatic = sg; this.lastStaticAt = ts;
-              const e = { gesture: sg, timestamp: ts, landmarks: lm, handedness };
-              this._emit(sg, e); this._emit("gesture", e);
-            }
-          } else { this.lastStatic = null; }
-
-          const dg = this.dynamic.process({ landmarks: lm, timestamp: ts });
-          if (dg) {
-            const e = { gesture: dg, timestamp: ts, landmarks: lm, handedness };
-            this._emit(dg, e); this._emit("gesture", e);
-          }
-        }
-        reset() { this.dynamic.reset(); this.lastStatic = null; this.lastStaticAt = 0; this.handPresent = false; this.presCount = 0; this.absCount = 0; }
-      }
-
       // =================================================================
       // App — uses GestureSDK just like a consumer would
       // =================================================================
@@ -383,7 +240,7 @@
       let swipeTimeout = null;
 
       // --- Create SDK instance ---
-      const sdk = new GestureSDK({
+      const sdk = new Mudra.GestureSDK({
         bufferWindowMs: 600, // Customize your rolling buffer window here (ms)
         cooldownMs: 700,      // Customize your cooldown window here (ms)
       });

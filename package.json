@@ -1,24 +1,24 @@
 {
-  "name": "gesture-sdk",
+  "name": "mudra.js",
   "version": "1.0.0",
   "description": "Gesture recognition SDK for VR/XR apps — turns MediaPipe Hands landmarks into named gesture events",
   "type": "module",
-  "main": "dist/gesture-sdk.umd.js",
-  "module": "dist/gesture-sdk.esm.js",
-  "types": "dist/gesture-sdk.d.ts",
+  "main": "dist/mudra.umd.js",
+  "module": "dist/mudra.esm.js",
+  "types": "dist/mudra.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/gesture-sdk.d.ts",
-      "import": "./dist/gesture-sdk.esm.js",
-      "require": "./dist/gesture-sdk.umd.js"
+      "types": "./dist/mudra.d.ts",
+      "import": "./dist/mudra.esm.js",
+      "require": "./dist/mudra.umd.js"
     }
   },
   "files": [
-    "dist/gesture-sdk.esm.js",
-    "dist/gesture-sdk.esm.js.map",
-    "dist/gesture-sdk.umd.js",
-    "dist/gesture-sdk.umd.js.map",
-    "dist/gesture-sdk.d.ts",
+    "dist/mudra.esm.js",
+    "dist/mudra.esm.js.map",
+    "dist/mudra.umd.js",
+    "dist/mudra.umd.js.map",
+    "dist/mudra.d.ts",
     "README.md",
     "API_DOCS.md"
   ],
