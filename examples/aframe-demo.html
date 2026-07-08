@@ -9,7 +9,10 @@
       body {
         margin: 0;
         overflow: hidden;
-        font-family: system-ui, -apple-system, sans-serif;
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
       }
 
       /* HUD overlay */
@@ -75,7 +78,7 @@
         bottom: 16px;
         right: 16px;
         z-index: 10;
-        width: 200px;
+        width: 400px;
         border-radius: 12px;
         overflow: hidden;
         border: 2px solid rgba(255, 255, 255, 0.2);
@@ -149,10 +152,18 @@
         margin-right: 6px;
       }
 
-      .icon-palm { background: #4ade80; }
-      .icon-fist { background: #f87171; }
-      .icon-swipe-l { background: #38bdf8; }
-      .icon-swipe-r { background: #a78bfa; }
+      .icon-palm {
+        background: #4ade80;
+      }
+      .icon-fist {
+        background: #f87171;
+      }
+      .icon-swipe-l {
+        background: #38bdf8;
+      }
+      .icon-swipe-r {
+        background: #a78bfa;
+      }
 
       /* Menu panel (shown on OpenPalm) */
       #menu-panel {
@@ -226,7 +237,9 @@
       }
 
       @keyframes spin {
-        to { transform: rotate(360deg); }
+        to {
+          transform: rotate(360deg);
+        }
       }
     </style>
   </head>
@@ -251,17 +264,26 @@
     <!-- Instructions -->
     <div id="instructions">
       <strong>Gesture Controls</strong><br />
-      <span class="gesture-icon icon-palm"></span> <strong>Open Palm</strong> — Show menu<br />
-      <span class="gesture-icon icon-fist"></span> <strong>Fist</strong> — Hide menu<br />
-      <span class="gesture-icon icon-swipe-l"></span> <strong>Swipe Left</strong> — Previous object<br />
-      <span class="gesture-icon icon-swipe-r"></span> <strong>Swipe Right</strong> — Next object
+      <span class="gesture-icon icon-palm"></span> <strong>Open Palm</strong> —
+      Show menu<br />
+      <span class="gesture-icon icon-fist"></span> <strong>Fist</strong> — Hide
+      menu<br />
+      <span class="gesture-icon icon-swipe-l"></span>
+      <strong>Swipe Left</strong> — Previous object<br />
+      <span class="gesture-icon icon-swipe-r"></span>
+      <strong>Swipe Right</strong> — Next object
     </div>
 
     <!-- Camera PiP -->
     <div id="camera-pip" class="mirror">
       <button id="toggleCamBtn" title="Switch Camera">
-        <svg style="width: 16px; height: 16px; fill: currentColor" viewBox="0 0 24 24">
-          <path d="M20 4h-3.17L15 2H9L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-8 13c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/>
+        <svg
+          style="width: 16px; height: 16px; fill: currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            d="M20 4h-3.17L15 2H9L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-8 13c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"
+          />
         </svg>
       </button>
       <video id="pipVideo" playsinline></video>
@@ -367,7 +389,9 @@
 
       // --- Geometry ---
       function distance(a, b) {
-        const dx = a.x - b.x, dy = a.y - b.y, dz = (a.z || 0) - (b.z || 0);
+        const dx = a.x - b.x,
+          dy = a.y - b.y,
+          dz = (a.z || 0) - (b.z || 0);
         return Math.sqrt(dx * dx + dy * dy + dz * dz);
       }
 
@@ -378,18 +402,25 @@
         const m1 = Math.sqrt(v1.x ** 2 + v1.y ** 2 + v1.z ** 2);
         const m2 = Math.sqrt(v2.x ** 2 + v2.y ** 2 + v2.z ** 2);
         if (m1 === 0 || m2 === 0) return 0;
-        return (Math.acos(Math.min(1, Math.max(-1, dot / (m1 * m2)))) * 180) / Math.PI;
+        return (
+          (Math.acos(Math.min(1, Math.max(-1, dot / (m1 * m2)))) * 180) /
+          Math.PI
+        );
       }
 
-      function palmSize(lm) { return distance(lm[0], lm[9]); }
+      function palmSize(lm) {
+        return distance(lm[0], lm[9]);
+      }
 
       // --- Finger state ---
       const EXTEND_THRESH = 160;
       const CURL_THRESH = 100;
       const THUMB_RATIO = 0.65;
       const JOINTS = {
-        index: [5, 6, 8], middle: [9, 10, 12],
-        ring: [13, 14, 16], pinky: [17, 18, 20],
+        index: [5, 6, 8],
+        middle: [9, 10, 12],
+        ring: [13, 14, 16],
+        pinky: [17, 18, 20],
       };
 
       function thumbRatio(lm) {
@@ -409,10 +440,14 @@
 
       // --- Static classifiers ---
       function isOpenPalm(lm) {
-        return ["thumb", "index", "middle", "ring", "pinky"].every(f => isExtended(lm, f));
+        return ["thumb", "index", "middle", "ring", "pinky"].every((f) =>
+          isExtended(lm, f),
+        );
       }
       function isFist(lm) {
-        return ["thumb", "index", "middle", "ring", "pinky"].every(f => isCurled(lm, f));
+        return ["thumb", "index", "middle", "ring", "pinky"].every((f) =>
+          isCurled(lm, f),
+        );
       }
       function classifyStatic(lm) {
         if (isOpenPalm(lm)) return "OpenPalm";
@@ -422,55 +457,105 @@
 
       // --- Dynamic engine ---
       class FrameBuffer {
-        constructor(windowMs = 600) { this.windowMs = windowMs; this.frames = []; }
-        push(f) { this.frames.push(f); this.evict(f.timestamp); }
-        evict(now) { while (this.frames.length && now - this.frames[0].timestamp > this.windowMs) this.frames.shift(); }
-        getFrames() { return this.frames; }
-        clear() { this.frames = []; }
+        constructor(windowMs = 600) {
+          this.windowMs = windowMs;
+          this.frames = [];
+        }
+        push(f) {
+          this.frames.push(f);
+          this.evict(f.timestamp);
+        }
+        evict(now) {
+          while (
+            this.frames.length &&
+            now - this.frames[0].timestamp > this.windowMs
+          )
+            this.frames.shift();
+        }
+        getFrames() {
+          return this.frames;
+        }
+        clear() {
+          this.frames = [];
+        }
       }
 
       function computeTrajectory(frames) {
         if (frames.length < 2) return null;
-        const first = frames[0].landmarks[0], last = frames[frames.length - 1].landmarks[0];
+        const first = frames[0].landmarks[0],
+          last = frames[frames.length - 1].landmarks[0];
         const dur = frames[frames.length - 1].timestamp - frames[0].timestamp;
         if (dur <= 0) return null;
-        const dx = last.x - first.x, dy = last.y - first.y;
+        const dx = last.x - first.x,
+          dy = last.y - first.y;
         const net = distance(first, last);
         const speed = net / (dur / 1000);
-        const dir = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
+        const dir =
+          Math.abs(dx) >= Math.abs(dy)
+            ? dx > 0
+              ? "right"
+              : "left"
+            : dy > 0
+              ? "down"
+              : "up";
         let pathLen = 0;
-        for (let i = 1; i < frames.length; i++) pathLen += distance(frames[i - 1].landmarks[0], frames[i].landmarks[0]);
-        return { netDistance: net, speed, direction: dir, straightness: pathLen > 0 ? net / pathLen : 0 };
+        for (let i = 1; i < frames.length; i++)
+          pathLen += distance(
+            frames[i - 1].landmarks[0],
+            frames[i].landmarks[0],
+          );
+        return {
+          netDistance: net,
+          speed,
+          direction: dir,
+          straightness: pathLen > 0 ? net / pathLen : 0,
+        };
       }
 
       function classifySwipe(buffer) {
         const t = computeTrajectory(buffer.getFrames());
         if (!t) return null;
         if (t.direction !== "left" && t.direction !== "right") return null;
-        if (t.netDistance < 0.25 || t.speed < 0.8 || t.straightness < 0.75) return null;
+        if (t.netDistance < 0.25 || t.speed < 0.8 || t.straightness < 0.75)
+          return null;
         return t.direction === "left" ? "SwipeLeft" : "SwipeRight";
       }
 
       class DynamicEngine {
-        constructor() {
-          this.buffer = new FrameBuffer(600);
+        constructor(bufferWindowMs = 600, cooldownMs = 700) {
+          this.buffer = new FrameBuffer(bufferWindowMs);
           this.lastFired = null;
-          this.cooldown = 700;
+          this.cooldown = cooldownMs;
         }
         process(frame) {
+          if (
+            this.lastFired !== null &&
+            frame.timestamp - this.lastFired < this.cooldown
+          ) {
+            this.buffer.clear();
+            return null;
+          }
           this.buffer.push(frame);
-          if (this.lastFired !== null && frame.timestamp - this.lastFired < this.cooldown) return null;
           const g = classifySwipe(this.buffer);
-          if (g) { this.lastFired = frame.timestamp; this.buffer.clear(); return g; }
+          if (g) {
+            this.lastFired = frame.timestamp;
+            this.buffer.clear();
+            return g;
+          }
           return null;
         }
-        reset() { this.buffer.clear(); }
+        reset() {
+          this.buffer.clear();
+        }
       }
 
       // --- Simplified GestureSDK (inline) ---
       class GestureSDK {
-        constructor() {
-          this.dynamic = new DynamicEngine();
+        constructor(options = {}) {
+          this.dynamic = new DynamicEngine(
+            options.bufferWindowMs,
+            options.cooldownMs,
+          );
           this.listeners = {};
           this.lastStatic = null;
           this.lastStaticAt = 0;
@@ -484,7 +569,7 @@
           this.listeners[evt].push(cb);
         }
         emit(evt, data) {
-          (this.listeners[evt] || []).forEach(cb => cb(data));
+          (this.listeners[evt] || []).forEach((cb) => cb(data));
         }
         processFrame(lm, ts) {
           if (!lm || lm.length < 21) {
@@ -630,7 +715,10 @@
       });
 
       hands.onResults((results) => {
-        if (!results.multiHandLandmarks || results.multiHandLandmarks.length === 0) {
+        if (
+          !results.multiHandLandmarks ||
+          results.multiHandLandmarks.length === 0
+        ) {
           sdk.processFrame(null, Date.now());
         } else {
           sdk.processFrame(results.multiHandLandmarks[0], Date.now());
@@ -658,7 +746,9 @@
 
         try {
           cameraInstance = new Camera(pipVideo, {
-            onFrame: async () => { await hands.send({ image: pipVideo }); },
+            onFrame: async () => {
+              await hands.send({ image: pipVideo });
+            },
             width: 640,
             height: 480,
             facingMode: currentFacing,

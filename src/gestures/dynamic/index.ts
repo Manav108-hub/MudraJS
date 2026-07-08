@@ -31,9 +31,12 @@ export class DynamicGestureEngine {
    * fired this frame, or null otherwise (no gesture, or still in cooldown).
    */
   processFrame(frame: HandFrame): DynamicGestureName | null {
-    this.buffer.push(frame);
+    if (!this.stateMachine.canFire(frame.timestamp)) {
+      this.buffer.clear();
+      return null;
+    }
 
-    if (!this.stateMachine.canFire(frame.timestamp)) return null;
+    this.buffer.push(frame);
 
     const gesture = classifySwipe(this.buffer);
     if (gesture) {

@@ -304,10 +304,13 @@
       }
 
       class DynamicEngine {
-        constructor() { this.buffer = new FrameBuffer(600); this.lastFired = null; this.cooldown = 700; }
+        constructor(bufferWindowMs = 600, cooldownMs = 700) { this.buffer = new FrameBuffer(bufferWindowMs); this.lastFired = null; this.cooldown = cooldownMs; }
         process(frame) {
+          if (this.lastFired !== null && frame.timestamp - this.lastFired < this.cooldown) {
+            this.buffer.clear();
+            return null;
+          }
           this.buffer.push(frame);
-          if (this.lastFired !== null && frame.timestamp - this.lastFired < this.cooldown) return null;
           const g = classifySwipe(this.buffer);
           if (g) { this.lastFired = frame.timestamp; this.buffer.clear(); return g; }
           return null;
@@ -318,7 +321,7 @@
       // --- GestureSDK ---
       class GestureSDK {
         constructor(opts = {}) {
-          this.dynamic = new DynamicEngine();
+          this.dynamic = new DynamicEngine(opts.bufferWindowMs ?? 600, opts.cooldownMs ?? 700);
           this._listeners = {};
           this.lastStatic = null;
           this.lastStaticAt = 0;
@@ -380,7 +383,10 @@
       let swipeTimeout = null;
 
       // --- Create SDK instance ---
-      const sdk = new GestureSDK();
+      const sdk = new GestureSDK({
+        bufferWindowMs: 600, // Customize your rolling buffer window here (ms)
+        cooldownMs: 700,      // Customize your cooldown window here (ms)
+      });
 
       // --- Subscribe to gesture events ---
       sdk.on("OpenPalm", (e) => {
