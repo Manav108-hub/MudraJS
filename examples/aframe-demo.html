@@ -85,6 +85,11 @@
         box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
         position: relative;
       }
+      @media (orientation: landscape) {
+        #camera-pip {
+          width: 100px;
+        }
+      }
 
       #camera-pip.mirror video {
         transform: scaleX(-1);
@@ -292,7 +297,7 @@
     <!-- A-Frame Scene -->
     <a-scene
       embedded
-      vr-mode-ui="enabled: false"
+      vr-mode-ui="enabled: true"
       renderer="antialias: true; colorManagement: true"
       style="position: fixed; inset: 0; z-index: 1"
     >
@@ -368,7 +373,43 @@
       </a-entity>
 
       <!-- Camera -->
-      <a-camera position="0 1.6 0" look-controls="enabled: false"></a-camera>
+      <a-camera position="0 1.6 0" look-controls="enabled: false">
+        <!-- 3D VR HUD Indicator (shows gesture text inside VR) -->
+        <a-text
+          id="vr-indicator"
+          value="Waiting for hand..."
+          align="center"
+          position="0 0.35 -1"
+          width="1.2"
+          color="#fff"
+        ></a-text>
+
+        <!-- 3D VR Menu Panel (shows menu inside VR) -->
+        <a-entity id="vr-menu" position="0 0 -1" visible="false">
+          <a-plane
+            color="#0f172a"
+            width="0.8"
+            height="0.4"
+            opacity="0.95"
+            material="transparent: true"
+          >
+            <a-text
+              value="✋ Menu Open"
+              align="center"
+              position="0 0.1 0.01"
+              width="1.5"
+              color="#4ade80"
+            ></a-text>
+            <a-text
+              value="Make a fist to close • Swipe to change object"
+              align="center"
+              position="0 -0.05 0.01"
+              width="0.95"
+              color="#94a3b8"
+            ></a-text>
+          </a-plane>
+        </a-entity>
+      </a-camera>
     </a-scene>
 
     <!-- MediaPipe dependencies -->
@@ -641,6 +682,16 @@
       function showIndicator(text, className) {
         indicatorEl.textContent = text;
         indicatorEl.className = `active ${className}`;
+        const vrIndicator = document.getElementById("vr-indicator");
+        if (vrIndicator) {
+          vrIndicator.setAttribute("value", text);
+          let color = "#fff";
+          if (className === "OpenPalm") color = "#4ade80";
+          else if (className === "Fist") color = "#f87171";
+          else if (className === "SwipeLeft") color = "#38bdf8";
+          else if (className === "SwipeRight") color = "#a78bfa";
+          vrIndicator.setAttribute("color", color);
+        }
       }
 
       // =====================================================================
@@ -653,6 +704,8 @@
         if (!menuVisible) {
           menuVisible = true;
           menuPanel.classList.add("visible");
+          const vrMenu = document.getElementById("vr-menu");
+          if (vrMenu) vrMenu.setAttribute("visible", "true");
         }
       });
 
@@ -661,6 +714,8 @@
         if (menuVisible) {
           menuVisible = false;
           menuPanel.classList.remove("visible");
+          const vrMenu = document.getElementById("vr-menu");
+          if (vrMenu) vrMenu.setAttribute("visible", "false");
         }
       });
 
@@ -672,6 +727,11 @@
         swipeTimeout = setTimeout(() => {
           indicatorEl.textContent = "Waiting for gesture...";
           indicatorEl.className = "";
+          const vrIndicator = document.getElementById("vr-indicator");
+          if (vrIndicator) {
+            vrIndicator.setAttribute("value", "Waiting for gesture...");
+            vrIndicator.setAttribute("color", "#fff");
+          }
         }, 1200);
       });
 
@@ -683,20 +743,37 @@
         swipeTimeout = setTimeout(() => {
           indicatorEl.textContent = "Waiting for gesture...";
           indicatorEl.className = "";
+          const vrIndicator = document.getElementById("vr-indicator");
+          if (vrIndicator) {
+            vrIndicator.setAttribute("value", "Waiting for gesture...");
+            vrIndicator.setAttribute("color", "#fff");
+          }
         }, 1200);
       });
 
       sdk.on("handFound", () => {
         indicatorEl.textContent = "Hand detected!";
         indicatorEl.className = "";
+        const vrIndicator = document.getElementById("vr-indicator");
+        if (vrIndicator) {
+          vrIndicator.setAttribute("value", "Hand detected!");
+          vrIndicator.setAttribute("color", "#fff");
+        }
       });
 
       sdk.on("handLost", () => {
         indicatorEl.textContent = "Waiting for hand...";
         indicatorEl.className = "";
+        const vrIndicator = document.getElementById("vr-indicator");
+        if (vrIndicator) {
+          vrIndicator.setAttribute("value", "Waiting for hand...");
+          vrIndicator.setAttribute("color", "#fff");
+        }
         if (menuVisible) {
           menuVisible = false;
           menuPanel.classList.remove("visible");
+          const vrMenu = document.getElementById("vr-menu");
+          if (vrMenu) vrMenu.setAttribute("visible", "false");
         }
       });
 
