@@ -1,0 +1,30 @@
+// --- SDK (primary public API) ---
+export { GestureSDK } from "./sdk/GestureSDK";
+export { MediaPipeSource } from "./sdk/MediaPipeSource";
+export type { MediaPipeSourceOptions } from "./sdk/MediaPipeSource";
+
+// --- Types ---
+export type {
+  Landmark,
+  HandFrame,
+  StaticGestureName,
+  DynamicGestureName,
+  GestureName,
+  GestureEvent,
+  GestureSDKOptions,
+  SDKEventMap,
+} from "./types";
+export { LANDMARK } from "./types";
+
+// --- Low-level API (for advanced users who want direct classifier access) ---
+export { classifyStaticGesture } from "./gestures/static/index";
+export { isOpenPalm } from "./gestures/static/openPalm";
+export { isFist } from "./gestures/static/fist";
+export { DynamicGestureEngine } from "./gestures/dynamic/index";
+export { FrameBuffer, computeTrajectory } from "./gestures/dynamic/index";
+export type { Trajectory, Direction } from "./gestures/dynamic/trajectory";
+
+// --- Utilities (for advanced users extending the SDK) ---
+export { isFingerExtended, isFingerCurled, getAllFingerStates } from "./utils/fingerState";
+export type { FingerName } from "./utils/fingerState";
+export { distance, angleAt, palmSize } from "./utils/geometry";

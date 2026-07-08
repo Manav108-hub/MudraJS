@@ -1,0 +1,108 @@
+# gesture-sdk
+
+A JavaScript/TypeScript library that turns [MediaPipe Hands](https://google.github.io/mediapipe/solutions/hands.html) landmarks into named gesture events for VR/XR applications.
+
+**gesture-sdk is not a hand tracker** — MediaPipe does that. This library is the recognition + event layer on top: feed it 21-point hand landmarks, get back `"OpenPalm"`, `"Fist"`, `"SwipeLeft"`, `"SwipeRight"` events you can subscribe to like DOM events.
+
+## Install
+
+```bash
+npm install gesture-sdk
+```
+
+Or use the UMD bundle via `<script>` tag (see [API_DOCS.md](API_DOCS.md#option-2-script-tag-umd)).
+
+## Quick Start
+
+```javascript
+import { GestureSDK, MediaPipeSource } from 'gesture-sdk';
+
+// 1. Create SDK
+const sdk = new GestureSDK();
+
+// 2. Subscribe to gestures
+sdk.on('OpenPalm',   (e) => showMenu());
+sdk.on('Fist',       (e) => hideMenu());
+sdk.on('SwipeLeft',  (e) => prevSlide());
+sdk.on('SwipeRight', (e) => nextSlide());
+
+// 3. Connect to camera (optional helper — or feed frames manually)
+const source = new MediaPipeSource(sdk, {
+  videoElement: document.getElementById('video'),
+});
+await source.start();
+```
+
+That's it. The SDK handles debouncing, hand presence tracking, and all the internal state.
+
+## Supported Gestures (V1)
+
+| Gesture | Type | What it detects |
+|---------|------|-----------------|
+| `OpenPalm` | Static | All 5 fingers extended |
+| `Fist` | Static | All 5 fingers curled |
+| `SwipeLeft` | Dynamic | Fast horizontal leftward hand motion |
+| `SwipeRight` | Dynamic | Fast horizontal rightward hand motion |
+
+## How It Works
+
+```
+Camera → MediaPipe Hands → 21 landmarks → gesture-sdk → Named events
+                                              ↑
+                                     Your app subscribes here
+```
+
+- **Static gestures** are classified per-frame using joint angles (orientation-independent — works with hand upright, sideways, or tilted)
+- **Dynamic gestures** use a rolling frame buffer with trajectory analysis (displacement, speed, straightness ratio) to distinguish intentional swipes from slow repositioning
+- **Debouncing + cooldowns** prevent the same gesture from firing repeatedly
+
+## API
+
+See **[API_DOCS.md](API_DOCS.md)** for the full reference, including:
+- `GestureSDK` — constructor options, `.on()/.off()`, events
+- `MediaPipeSource` — camera + MediaPipe wiring
+- Low-level classifier access
+- Advanced configuration
+
+## Demos
+
+```bash
+# Serve locally
+npx serve .
+
+# Then open:
+# http://localhost:3000/examples/index.html     — Camera + gesture detection demo
+# http://localhost:3000/examples/aframe-demo.html — A-Frame 3D scene with gesture controls
+```
+
+For phone testing (requires HTTPS for camera):
+```bash
+npm run serve-https
+```
+
+## Build
+
+```bash
+npm run build     # TypeScript compile + Rollup bundle
+npm run verify    # Run all tests (static, dynamic, SDK integration)
+```
+
+## Project Structure
+
+```
+src/
+├── sdk/
+│   ├── GestureSDK.ts          # Main SDK class (event API)
+│   ├── MediaPipeSource.ts     # MediaPipe + camera helper
+│   └── EventEmitter.ts        # Typed event emitter
+├── gestures/
+│   ├── static/                # OpenPalm, Fist classifiers
+│   └── dynamic/               # Swipe detection, frame buffer, trajectory
+├── utils/                     # Geometry, finger state detection
+├── adapters/                  # A-Frame component
+└── types.ts                   # All TypeScript types
+```
+
+## License
+
+MIT

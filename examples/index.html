@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Gesture SDK — Live Demo</title>
+    <style>
+      body {
+        margin: 0;
+        background: linear-gradient(135deg, #0f172a 0%, #020617 100%);
+        color: #f8fafc;
+        font-family:
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 40px 20px;
+        min-height: 100vh;
+        box-sizing: border-box;
+      }
+      h1 {
+        font-size: 28px;
+        font-weight: 800;
+        margin-top: 0;
+        margin-bottom: 8px;
+        background: linear-gradient(to right, #38bdf8, #818cf8);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+      p.sub {
+        color: #94a3b8;
+        margin-top: 0;
+        margin-bottom: 24px;
+        font-size: 15px;
+        text-align: center;
+        max-width: 500px;
+        line-height: 1.5;
+      }
+      .stage {
+        position: relative;
+        width: 640px;
+        height: 480px;
+        max-width: 95vw;
+        border-radius: 16px;
+        overflow: hidden;
+        box-shadow:
+          0 20px 25px -5px rgba(0, 0, 0, 0.5),
+          0 8px 10px -6px rgba(0, 0, 0, 0.5);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+      }
+      video,
+      canvas {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform 0.3s ease;
+      }
+      .stage.mirror video,
+      .stage.mirror canvas {
+        transform: scaleX(-1);
+      }
+      .controls {
+        margin-top: 16px;
+        display: flex;
+        justify-content: center;
+        gap: 12px;
+      }
+      .btn {
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        color: #f8fafc;
+        padding: 10px 20px;
+        border-radius: 9999px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        box-shadow:
+          0 4px 6px -1px rgba(0, 0, 0, 0.1),
+          0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+      }
+      .btn:hover {
+        background: rgba(255, 255, 255, 0.1);
+        border-color: rgba(255, 255, 255, 0.2);
+        transform: translateY(-1px);
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.2);
+      }
+      .btn:active {
+        transform: translateY(0);
+      }
+      .gesture-badge {
+        margin-top: 24px;
+        font-size: 24px;
+        font-weight: 700;
+        padding: 12px 24px;
+        border-radius: 9999px;
+        min-width: 280px;
+        text-align: center;
+        letter-spacing: 0.5px;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        background: rgba(255, 255, 255, 0.03);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        box-shadow: 0 4px 30px rgba(0, 0, 0, 0.2);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+      }
+      .gesture-badge.OpenPalm {
+        color: #4ade80;
+        background: rgba(74, 222, 128, 0.12);
+        border-color: rgba(74, 222, 128, 0.3);
+        box-shadow: 0 0 20px rgba(74, 222, 128, 0.15);
+        transform: scale(1.05);
+      }
+      .gesture-badge.Fist {
+        color: #f87171;
+        background: rgba(248, 113, 113, 0.12);
+        border-color: rgba(248, 113, 113, 0.3);
+        box-shadow: 0 0 20px rgba(248, 113, 113, 0.15);
+        transform: scale(1.05);
+      }
+      .gesture-badge.SwipeLeft {
+        color: #38bdf8;
+        background: rgba(56, 189, 248, 0.12);
+        border-color: rgba(56, 189, 248, 0.3);
+        box-shadow: 0 0 20px rgba(56, 189, 248, 0.15);
+        transform: scale(1.05);
+      }
+      .gesture-badge.SwipeRight {
+        color: #a78bfa;
+        background: rgba(167, 139, 250, 0.12);
+        border-color: rgba(167, 139, 250, 0.3);
+        box-shadow: 0 0 20px rgba(167, 139, 250, 0.15);
+        transform: scale(1.05);
+      }
+      .gesture-badge.none {
+        color: #94a3b8;
+        font-weight: 500;
+        font-size: 18px;
+      }
+
+      #debug {
+        margin-top: 24px;
+        font-size: 13px;
+        color: #cbd5e1;
+        font-family:
+          ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        white-space: pre;
+        background: rgba(15, 23, 42, 0.6);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        padding: 16px 20px;
+        border-radius: 12px;
+        width: 640px;
+        max-width: 95vw;
+        box-sizing: border-box;
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+      }
+      #status {
+        font-size: 13px;
+        color: #f59e0b;
+        margin-top: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Gesture SDK — Live Demo</h1>
+    <p class="sub">
+      Using GestureSDK to detect OpenPalm, Fist, SwipeLeft, and SwipeRight.
+      Allow camera access.
+    </p>
+
+    <div class="stage mirror">
+      <video id="inputVideo" playsinline></video>
+      <canvas id="overlay" width="640" height="480"></canvas>
+    </div>
+
+    <div class="controls">
+      <button id="toggleCamBtn" class="btn">
+        <svg
+          style="width: 16px; height: 16px; fill: currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            d="M20 4h-3.17L15 2H9L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-8 13c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"
+          />
+        </svg>
+        Switch to Back Camera
+      </button>
+    </div>
+
+    <div id="gestureLabel" class="gesture-badge none">No hand detected</div>
+    <div id="dynamicLabel" class="gesture-badge none">No dynamic gesture</div>
+    <div id="status"></div>
+    <div id="debug"></div>
+
+    <!-- MediaPipe Hands -->
+    <script
+      src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"
+      crossorigin="anonymous"
+    ></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"
+      crossorigin="anonymous"
+    ></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"
+      crossorigin="anonymous"
+    ></script>
+
+    <script>
+      // =================================================================
+      // SDK Core (inline until Rollup bundle is available)
+      // =================================================================
+
+      // --- Geometry ---
+      function sdkDistance(a, b) {
+        const dx = a.x - b.x, dy = a.y - b.y, dz = (a.z || 0) - (b.z || 0);
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+      }
+
+      function sdkAngleAt(a, b, c) {
+        const v1 = { x: a.x - b.x, y: a.y - b.y, z: (a.z || 0) - (b.z || 0) };
+        const v2 = { x: c.x - b.x, y: c.y - b.y, z: (c.z || 0) - (b.z || 0) };
+        const dot = v1.x * v2.x + v1.y * v2.y + v1.z * v2.z;
+        const m1 = Math.sqrt(v1.x ** 2 + v1.y ** 2 + v1.z ** 2);
+        const m2 = Math.sqrt(v2.x ** 2 + v2.y ** 2 + v2.z ** 2);
+        if (m1 === 0 || m2 === 0) return 0;
+        return (Math.acos(Math.min(1, Math.max(-1, dot / (m1 * m2)))) * 180) / Math.PI;
+      }
+
+      function sdkPalmSize(lm) { return sdkDistance(lm[0], lm[9]); }
+
+      // --- Finger state ---
+      const EXTEND_THRESH = 160, CURL_THRESH = 100, THUMB_RATIO = 0.65;
+      const JOINTS = { index: [5,6,8], middle: [9,10,12], ring: [13,14,16], pinky: [17,18,20] };
+
+      function thumbExtendRatio(lm) {
+        const s = sdkPalmSize(lm);
+        return s === 0 ? 0 : sdkDistance(lm[4], lm[5]) / s;
+      }
+      function isFingerExtended(lm, f) {
+        if (f === "thumb") return thumbExtendRatio(lm) > THUMB_RATIO;
+        const [m, p, t] = JOINTS[f];
+        return sdkAngleAt(lm[m], lm[p], lm[t]) > EXTEND_THRESH;
+      }
+      function isFingerCurled(lm, f) {
+        if (f === "thumb") return thumbExtendRatio(lm) <= THUMB_RATIO;
+        const [m, p, t] = JOINTS[f];
+        return sdkAngleAt(lm[m], lm[p], lm[t]) < CURL_THRESH;
+      }
+      function fingerAngle(lm, f) {
+        const [m, p, t] = JOINTS[f];
+        return sdkAngleAt(lm[m], lm[p], lm[t]);
+      }
+
+      // --- Static classifiers ---
+      function isOpenPalm(lm) { return ["thumb","index","middle","ring","pinky"].every(f => isFingerExtended(lm, f)); }
+      function isFist(lm) { return ["thumb","index","middle","ring","pinky"].every(f => isFingerCurled(lm, f)); }
+      function classifyStaticGesture(lm) {
+        if (isOpenPalm(lm)) return "OpenPalm";
+        if (isFist(lm)) return "Fist";
+        return null;
+      }
+
+      // --- Dynamic engine ---
+      class FrameBuffer {
+        constructor(w = 600) { this.windowMs = w; this.frames = []; }
+        push(f) { this.frames.push(f); while (this.frames.length && f.timestamp - this.frames[0].timestamp > this.windowMs) this.frames.shift(); }
+        getFrames() { return this.frames; }
+        clear() { this.frames = []; }
+      }
+
+      function computeTrajectory(frames) {
+        if (frames.length < 2) return null;
+        const first = frames[0].landmarks[0], last = frames[frames.length-1].landmarks[0];
+        const dur = frames[frames.length-1].timestamp - frames[0].timestamp;
+        if (dur <= 0) return null;
+        const dx = last.x-first.x, dy = last.y-first.y;
+        const net = sdkDistance(first, last), speed = net/(dur/1000);
+        const dir = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
+        let pLen = 0;
+        for (let i = 1; i < frames.length; i++) pLen += sdkDistance(frames[i-1].landmarks[0], frames[i].landmarks[0]);
+        return { netDistance: net, speed, direction: dir, straightness: pLen > 0 ? net/pLen : 0 };
+      }
+
+      function classifySwipe(buffer) {
+        const t = computeTrajectory(buffer.getFrames());
+        if (!t) return null;
+        if (t.direction !== "left" && t.direction !== "right") return null;
+        if (t.netDistance < 0.25 || t.speed < 0.8 || t.straightness < 0.75) return null;
+        return t.direction === "left" ? "SwipeLeft" : "SwipeRight";
+      }
+
+      class DynamicEngine {
+        constructor() { this.buffer = new FrameBuffer(600); this.lastFired = null; this.cooldown = 700; }
+        process(frame) {
+          this.buffer.push(frame);
+          if (this.lastFired !== null && frame.timestamp - this.lastFired < this.cooldown) return null;
+          const g = classifySwipe(this.buffer);
+          if (g) { this.lastFired = frame.timestamp; this.buffer.clear(); return g; }
+          return null;
+        }
+        reset() { this.buffer.clear(); }
+      }
+
+      // --- GestureSDK ---
+      class GestureSDK {
+        constructor(opts = {}) {
+          this.dynamic = new DynamicEngine();
+          this._listeners = {};
+          this.lastStatic = null;
+          this.lastStaticAt = 0;
+          this.debounce = opts.staticDebounceMs || 300;
+          this.handPresent = false;
+          this.presCount = 0;
+          this.absCount = 0;
+          this.handFoundThreshold = opts.handFoundHysteresis || 3;
+          this.handLostThreshold = opts.handLostHysteresis || 5;
+        }
+        on(evt, cb) { if (!this._listeners[evt]) this._listeners[evt] = []; this._listeners[evt].push(cb); return this; }
+        off(evt, cb) { const a = this._listeners[evt]; if (a) this._listeners[evt] = a.filter(c => c !== cb); return this; }
+        _emit(evt, data) { (this._listeners[evt] || []).forEach(cb => cb(data)); }
+        processFrame(lm, ts, handedness, confidence) {
+          if (!lm || lm.length < 21) {
+            this.presCount = 0; this.absCount++;
+            if (this.handPresent && this.absCount >= this.handLostThreshold) {
+              this.handPresent = false; this.lastStatic = null; this.dynamic.reset(); this._emit("handLost");
+            }
+            return;
+          }
+          this.absCount = 0; this.presCount++;
+          if (!this.handPresent && this.presCount >= this.handFoundThreshold) { this.handPresent = true; this._emit("handFound"); }
+          if (!this.handPresent) return;
+
+          const sg = classifyStaticGesture(lm);
+          if (sg) {
+            if (sg !== this.lastStatic || ts - this.lastStaticAt >= this.debounce) {
+              this.lastStatic = sg; this.lastStaticAt = ts;
+              const e = { gesture: sg, timestamp: ts, landmarks: lm, handedness };
+              this._emit(sg, e); this._emit("gesture", e);
+            }
+          } else { this.lastStatic = null; }
+
+          const dg = this.dynamic.process({ landmarks: lm, timestamp: ts });
+          if (dg) {
+            const e = { gesture: dg, timestamp: ts, landmarks: lm, handedness };
+            this._emit(dg, e); this._emit("gesture", e);
+          }
+        }
+        reset() { this.dynamic.reset(); this.lastStatic = null; this.lastStaticAt = 0; this.handPresent = false; this.presCount = 0; this.absCount = 0; }
+      }
+
+      // =================================================================
+      // App — uses GestureSDK just like a consumer would
+      // =================================================================
+      const videoEl = document.getElementById("inputVideo");
+      const canvasEl = document.getElementById("overlay");
+      const ctx = canvasEl.getContext("2d");
+      const labelEl = document.getElementById("gestureLabel");
+      const dynamicLabelEl = document.getElementById("dynamicLabel");
+      const debugEl = document.getElementById("debug");
+      const statusEl = document.getElementById("status");
+      const stageEl = document.querySelector(".stage");
+      const toggleCamBtn = document.getElementById("toggleCamBtn");
+
+      let currentFacingMode = "user";
+      let cameraInstance = null;
+      let swipeTimeout = null;
+
+      // --- Create SDK instance ---
+      const sdk = new GestureSDK();
+
+      // --- Subscribe to gesture events ---
+      sdk.on("OpenPalm", (e) => {
+        labelEl.textContent = "Open Palm Detected";
+        labelEl.className = "gesture-badge OpenPalm";
+      });
+
+      sdk.on("Fist", (e) => {
+        labelEl.textContent = "Fist Detected";
+        labelEl.className = "gesture-badge Fist";
+      });
+
+      sdk.on("gesture", (e) => {
+        if (e.gesture === "SwipeLeft" || e.gesture === "SwipeRight") {
+          let displayGesture = e.gesture;
+          // Flip for mirrored front camera
+          if (currentFacingMode === "user") {
+            displayGesture = displayGesture === "SwipeLeft" ? "SwipeRight" : "SwipeLeft";
+          }
+          dynamicLabelEl.textContent = displayGesture === "SwipeLeft" ? "Swipe Left!" : "Swipe Right!";
+          dynamicLabelEl.className = "gesture-badge " + displayGesture;
+
+          if (swipeTimeout) clearTimeout(swipeTimeout);
+          swipeTimeout = setTimeout(() => {
+            dynamicLabelEl.textContent = "No dynamic gesture";
+            dynamicLabelEl.className = "gesture-badge none";
+          }, 1000);
+        }
+      });
+
+      sdk.on("handLost", () => {
+        labelEl.textContent = "No hand detected";
+        labelEl.className = "gesture-badge none";
+        dynamicLabelEl.textContent = "No dynamic gesture";
+        dynamicLabelEl.className = "gesture-badge none";
+        debugEl.textContent = "";
+      });
+
+      // --- MediaPipe wiring (feeds frames into SDK) ---
+      const hands = new Hands({
+        locateFile: (file) =>
+          `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`,
+      });
+      hands.setOptions({
+        maxNumHands: 1,
+        modelComplexity: 1,
+        minDetectionConfidence: 0.6,
+        minTrackingConfidence: 0.6,
+      });
+
+      hands.onResults((results) => {
+        ctx.save();
+        ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+
+        if (!results.multiHandLandmarks || results.multiHandLandmarks.length === 0) {
+          // Tell SDK no hand this frame
+          sdk.processFrame(null, Date.now());
+          ctx.restore();
+          return;
+        }
+
+        const lm = results.multiHandLandmarks[0];
+
+        // Draw skeleton
+        window.drawConnectors(ctx, lm, window.HAND_CONNECTIONS, { color: "#4ade80", lineWidth: 2 });
+        window.drawLandmarks(ctx, lm, { color: "#facc15", lineWidth: 1, radius: 3 });
+
+        // Feed frame into SDK — this triggers all the event callbacks above
+        const handedness = results.multiHandedness?.[0]?.label === "Left" ? "Left" : "Right";
+        const confidence = results.multiHandedness?.[0]?.score;
+        sdk.processFrame(lm, Date.now(), handedness, confidence);
+
+        // Debug readout (uses raw functions for display)
+        const angles = ["index", "middle", "ring", "pinky"]
+          .map((f) => `${f.padEnd(6)} angle=${fingerAngle(lm, f).toFixed(1)}°`)
+          .join("\n");
+        const tRatio = thumbExtendRatio(lm).toFixed(2);
+        debugEl.textContent =
+          `thumb  ratio=${tRatio} (extend >${THUMB_RATIO})\n` +
+          angles +
+          `\n(extend >${EXTEND_THRESH}°, curl <${CURL_THRESH}°)`;
+
+        ctx.restore();
+      });
+
+      // --- Camera ---
+      async function startCamera() {
+        if (cameraInstance) {
+          try { await cameraInstance.stop(); } catch (e) { console.warn(e); }
+        }
+
+        if (currentFacingMode === "user") {
+          stageEl.classList.add("mirror");
+          toggleCamBtn.textContent = "🔄 Switch to Back Camera";
+        } else {
+          stageEl.classList.remove("mirror");
+          toggleCamBtn.textContent = "🔄 Switch to Front Camera";
+        }
+
+        try {
+          statusEl.textContent = "Starting camera...";
+          cameraInstance = new Camera(videoEl, {
+            onFrame: async () => { await hands.send({ image: videoEl }); },
+            width: 640, height: 480,
+            facingMode: currentFacingMode,
+          });
+          await cameraInstance.start();
+          statusEl.textContent = "";
+        } catch (err) {
+          statusEl.textContent = "Camera error: " + err.message;
+          console.error(err);
+        }
+      }
+
+      toggleCamBtn.addEventListener("click", () => {
+        currentFacingMode = currentFacingMode === "user" ? "environment" : "user";
+        startCamera();
+      });
+
+      startCamera();
+    </script>
+  </body>
+</html>

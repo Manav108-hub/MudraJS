@@ -1,0 +1,624 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gesture SDK — A-Frame VR Demo</title>
+    <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+    <style>
+      body {
+        margin: 0;
+        overflow: hidden;
+        font-family: system-ui, -apple-system, sans-serif;
+      }
+
+      /* HUD overlay */
+      #hud {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 10;
+        display: flex;
+        justify-content: center;
+        padding: 16px;
+        pointer-events: none;
+      }
+
+      #gesture-indicator {
+        background: rgba(0, 0, 0, 0.7);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        color: #f8fafc;
+        padding: 12px 28px;
+        border-radius: 9999px;
+        font-size: 18px;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        min-width: 220px;
+        text-align: center;
+      }
+
+      #gesture-indicator.active {
+        transform: scale(1.05);
+      }
+
+      #gesture-indicator.OpenPalm {
+        color: #4ade80;
+        border-color: rgba(74, 222, 128, 0.4);
+        box-shadow: 0 0 25px rgba(74, 222, 128, 0.2);
+      }
+
+      #gesture-indicator.Fist {
+        color: #f87171;
+        border-color: rgba(248, 113, 113, 0.4);
+        box-shadow: 0 0 25px rgba(248, 113, 113, 0.2);
+      }
+
+      #gesture-indicator.SwipeLeft {
+        color: #38bdf8;
+        border-color: rgba(56, 189, 248, 0.4);
+        box-shadow: 0 0 25px rgba(56, 189, 248, 0.2);
+      }
+
+      #gesture-indicator.SwipeRight {
+        color: #a78bfa;
+        border-color: rgba(167, 139, 250, 0.4);
+        box-shadow: 0 0 25px rgba(167, 139, 250, 0.2);
+      }
+
+      /* Camera PiP */
+      #camera-pip {
+        position: fixed;
+        bottom: 16px;
+        right: 16px;
+        z-index: 10;
+        width: 200px;
+        border-radius: 12px;
+        overflow: hidden;
+        border: 2px solid rgba(255, 255, 255, 0.2);
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+      }
+
+      #camera-pip video {
+        width: 100%;
+        display: block;
+        transform: scaleX(-1);
+      }
+
+      /* Instructions panel */
+      #instructions {
+        position: fixed;
+        bottom: 16px;
+        left: 16px;
+        z-index: 10;
+        background: rgba(0, 0, 0, 0.7);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        color: #94a3b8;
+        padding: 16px 20px;
+        border-radius: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        font-size: 13px;
+        line-height: 1.8;
+        max-width: 280px;
+      }
+
+      #instructions strong {
+        color: #f8fafc;
+      }
+
+      #instructions .gesture-icon {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        margin-right: 6px;
+      }
+
+      .icon-palm { background: #4ade80; }
+      .icon-fist { background: #f87171; }
+      .icon-swipe-l { background: #38bdf8; }
+      .icon-swipe-r { background: #a78bfa; }
+
+      /* Menu panel (shown on OpenPalm) */
+      #menu-panel {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%) scale(0.9);
+        z-index: 20;
+        background: rgba(15, 23, 42, 0.9);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        border-radius: 20px;
+        padding: 32px 40px;
+        color: #f8fafc;
+        text-align: center;
+        opacity: 0;
+        visibility: hidden;
+        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        pointer-events: none;
+      }
+
+      #menu-panel.visible {
+        opacity: 1;
+        visibility: visible;
+        transform: translate(-50%, -50%) scale(1);
+      }
+
+      #menu-panel h2 {
+        margin: 0 0 8px;
+        font-size: 22px;
+        background: linear-gradient(to right, #38bdf8, #818cf8);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+
+      #menu-panel p {
+        color: #94a3b8;
+        margin: 0;
+        font-size: 14px;
+      }
+
+      /* Loading overlay */
+      #loading {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        background: #0f172a;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        color: #f8fafc;
+        font-size: 18px;
+        transition: opacity 0.5s;
+      }
+
+      #loading.hidden {
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .spinner {
+        width: 40px;
+        height: 40px;
+        border: 3px solid rgba(255, 255, 255, 0.1);
+        border-top-color: #818cf8;
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+        margin-bottom: 16px;
+      }
+
+      @keyframes spin {
+        to { transform: rotate(360deg); }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Loading overlay -->
+    <div id="loading">
+      <div class="spinner"></div>
+      Loading MediaPipe &amp; camera...
+    </div>
+
+    <!-- HUD -->
+    <div id="hud">
+      <div id="gesture-indicator">Waiting for hand...</div>
+    </div>
+
+    <!-- Floating menu (shown on OpenPalm) -->
+    <div id="menu-panel">
+      <h2>✋ Menu Open</h2>
+      <p>Make a fist to close • Swipe to change object</p>
+    </div>
+
+    <!-- Instructions -->
+    <div id="instructions">
+      <strong>Gesture Controls</strong><br />
+      <span class="gesture-icon icon-palm"></span> <strong>Open Palm</strong> — Show menu<br />
+      <span class="gesture-icon icon-fist"></span> <strong>Fist</strong> — Hide menu<br />
+      <span class="gesture-icon icon-swipe-l"></span> <strong>Swipe Left</strong> — Previous object<br />
+      <span class="gesture-icon icon-swipe-r"></span> <strong>Swipe Right</strong> — Next object
+    </div>
+
+    <!-- Camera PiP -->
+    <div id="camera-pip">
+      <video id="pipVideo" playsinline></video>
+    </div>
+
+    <!-- A-Frame Scene -->
+    <a-scene
+      embedded
+      vr-mode-ui="enabled: false"
+      renderer="antialias: true; colorManagement: true"
+      style="position: fixed; inset: 0; z-index: 1"
+    >
+      <!-- Environment -->
+      <a-sky color="#0f172a"></a-sky>
+      <a-entity
+        id="ambient"
+        light="type: ambient; color: #b4befe; intensity: 0.4"
+      ></a-entity>
+      <a-entity
+        light="type: directional; color: #fff; intensity: 0.8"
+        position="2 4 3"
+      ></a-entity>
+      <a-entity
+        light="type: point; color: #818cf8; intensity: 0.6; distance: 10"
+        position="-2 2 -1"
+      ></a-entity>
+
+      <!-- Grid floor -->
+      <a-plane
+        position="0 0 -3"
+        rotation="-90 0 0"
+        width="20"
+        height="20"
+        color="#1e293b"
+        opacity="0.8"
+      ></a-plane>
+
+      <!-- 3D objects (we cycle through these with swipes) -->
+      <a-entity id="object-carousel" position="0 1.5 -3">
+        <!-- Object 0: Cube -->
+        <a-box
+          class="carousel-object"
+          color="#818cf8"
+          width="1"
+          height="1"
+          depth="1"
+          animation="property: rotation; to: 0 360 0; loop: true; dur: 6000; easing: linear"
+          material="metalness: 0.3; roughness: 0.5"
+        ></a-box>
+
+        <!-- Object 1: Sphere (hidden initially) -->
+        <a-sphere
+          class="carousel-object"
+          color="#38bdf8"
+          radius="0.6"
+          visible="false"
+          animation="property: rotation; to: 360 360 0; loop: true; dur: 8000; easing: linear"
+          material="metalness: 0.4; roughness: 0.3"
+        ></a-sphere>
+
+        <!-- Object 2: Torus (hidden initially) -->
+        <a-torus
+          class="carousel-object"
+          color="#4ade80"
+          radius="0.5"
+          radius-tubular="0.15"
+          visible="false"
+          animation="property: rotation; to: 0 360 360; loop: true; dur: 7000; easing: linear"
+          material="metalness: 0.3; roughness: 0.4"
+        ></a-torus>
+
+        <!-- Object 3: Torus Knot -->
+        <a-torus-knot
+          class="carousel-object"
+          color="#f472b6"
+          radius="0.4"
+          radius-tubular="0.08"
+          visible="false"
+          animation="property: rotation; to: 360 0 360; loop: true; dur: 9000; easing: linear"
+          material="metalness: 0.5; roughness: 0.2"
+        ></a-torus-knot>
+      </a-entity>
+
+      <!-- Camera -->
+      <a-camera position="0 1.6 0" look-controls="enabled: false"></a-camera>
+    </a-scene>
+
+    <!-- MediaPipe dependencies -->
+    <script
+      src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"
+      crossorigin="anonymous"
+    ></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"
+      crossorigin="anonymous"
+    ></script>
+
+    <script type="module">
+      // =====================================================================
+      // Inline SDK (same as dist/ — until Rollup bundling is set up, we
+      // duplicate the core logic here just like the original demo did)
+      // =====================================================================
+
+      // --- Geometry ---
+      function distance(a, b) {
+        const dx = a.x - b.x, dy = a.y - b.y, dz = (a.z || 0) - (b.z || 0);
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+      }
+
+      function angleAt(a, b, c) {
+        const v1 = { x: a.x - b.x, y: a.y - b.y, z: (a.z || 0) - (b.z || 0) };
+        const v2 = { x: c.x - b.x, y: c.y - b.y, z: (c.z || 0) - (b.z || 0) };
+        const dot = v1.x * v2.x + v1.y * v2.y + v1.z * v2.z;
+        const m1 = Math.sqrt(v1.x ** 2 + v1.y ** 2 + v1.z ** 2);
+        const m2 = Math.sqrt(v2.x ** 2 + v2.y ** 2 + v2.z ** 2);
+        if (m1 === 0 || m2 === 0) return 0;
+        return (Math.acos(Math.min(1, Math.max(-1, dot / (m1 * m2)))) * 180) / Math.PI;
+      }
+
+      function palmSize(lm) { return distance(lm[0], lm[9]); }
+
+      // --- Finger state ---
+      const EXTEND_THRESH = 160;
+      const CURL_THRESH = 100;
+      const THUMB_RATIO = 0.65;
+      const JOINTS = {
+        index: [5, 6, 8], middle: [9, 10, 12],
+        ring: [13, 14, 16], pinky: [17, 18, 20],
+      };
+
+      function thumbRatio(lm) {
+        const s = palmSize(lm);
+        return s === 0 ? 0 : distance(lm[4], lm[5]) / s;
+      }
+      function isExtended(lm, f) {
+        if (f === "thumb") return thumbRatio(lm) > THUMB_RATIO;
+        const [m, p, t] = JOINTS[f];
+        return angleAt(lm[m], lm[p], lm[t]) > EXTEND_THRESH;
+      }
+      function isCurled(lm, f) {
+        if (f === "thumb") return thumbRatio(lm) <= THUMB_RATIO;
+        const [m, p, t] = JOINTS[f];
+        return angleAt(lm[m], lm[p], lm[t]) < CURL_THRESH;
+      }
+
+      // --- Static classifiers ---
+      function isOpenPalm(lm) {
+        return ["thumb", "index", "middle", "ring", "pinky"].every(f => isExtended(lm, f));
+      }
+      function isFist(lm) {
+        return ["thumb", "index", "middle", "ring", "pinky"].every(f => isCurled(lm, f));
+      }
+      function classifyStatic(lm) {
+        if (isOpenPalm(lm)) return "OpenPalm";
+        if (isFist(lm)) return "Fist";
+        return null;
+      }
+
+      // --- Dynamic engine ---
+      class FrameBuffer {
+        constructor(windowMs = 600) { this.windowMs = windowMs; this.frames = []; }
+        push(f) { this.frames.push(f); this.evict(f.timestamp); }
+        evict(now) { while (this.frames.length && now - this.frames[0].timestamp > this.windowMs) this.frames.shift(); }
+        getFrames() { return this.frames; }
+        clear() { this.frames = []; }
+      }
+
+      function computeTrajectory(frames) {
+        if (frames.length < 2) return null;
+        const first = frames[0].landmarks[0], last = frames[frames.length - 1].landmarks[0];
+        const dur = frames[frames.length - 1].timestamp - frames[0].timestamp;
+        if (dur <= 0) return null;
+        const dx = last.x - first.x, dy = last.y - first.y;
+        const net = distance(first, last);
+        const speed = net / (dur / 1000);
+        const dir = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
+        let pathLen = 0;
+        for (let i = 1; i < frames.length; i++) pathLen += distance(frames[i - 1].landmarks[0], frames[i].landmarks[0]);
+        return { netDistance: net, speed, direction: dir, straightness: pathLen > 0 ? net / pathLen : 0 };
+      }
+
+      function classifySwipe(buffer) {
+        const t = computeTrajectory(buffer.getFrames());
+        if (!t) return null;
+        if (t.direction !== "left" && t.direction !== "right") return null;
+        if (t.netDistance < 0.25 || t.speed < 0.8 || t.straightness < 0.75) return null;
+        return t.direction === "left" ? "SwipeLeft" : "SwipeRight";
+      }
+
+      class DynamicEngine {
+        constructor() {
+          this.buffer = new FrameBuffer(600);
+          this.lastFired = null;
+          this.cooldown = 700;
+        }
+        process(frame) {
+          this.buffer.push(frame);
+          if (this.lastFired !== null && frame.timestamp - this.lastFired < this.cooldown) return null;
+          const g = classifySwipe(this.buffer);
+          if (g) { this.lastFired = frame.timestamp; this.buffer.clear(); return g; }
+          return null;
+        }
+        reset() { this.buffer.clear(); }
+      }
+
+      // --- Simplified GestureSDK (inline) ---
+      class GestureSDK {
+        constructor() {
+          this.dynamic = new DynamicEngine();
+          this.listeners = {};
+          this.lastStatic = null;
+          this.lastStaticAt = 0;
+          this.debounce = 300;
+          this.handPresent = false;
+          this.presCount = 0;
+          this.absCount = 0;
+        }
+        on(evt, cb) {
+          if (!this.listeners[evt]) this.listeners[evt] = [];
+          this.listeners[evt].push(cb);
+        }
+        emit(evt, data) {
+          (this.listeners[evt] || []).forEach(cb => cb(data));
+        }
+        processFrame(lm, ts) {
+          if (!lm || lm.length < 21) {
+            this.presCount = 0;
+            this.absCount++;
+            if (this.handPresent && this.absCount >= 5) {
+              this.handPresent = false;
+              this.lastStatic = null;
+              this.dynamic.reset();
+              this.emit("handLost");
+            }
+            return;
+          }
+          this.absCount = 0;
+          this.presCount++;
+          if (!this.handPresent && this.presCount >= 3) {
+            this.handPresent = true;
+            this.emit("handFound");
+          }
+          if (!this.handPresent) return;
+
+          const sg = classifyStatic(lm);
+          if (sg) {
+            const isNew = sg !== this.lastStatic;
+            if (isNew || ts - this.lastStaticAt >= this.debounce) {
+              this.lastStatic = sg;
+              this.lastStaticAt = ts;
+              const e = { gesture: sg, timestamp: ts, landmarks: lm };
+              this.emit(sg, e);
+              this.emit("gesture", e);
+            }
+          } else {
+            this.lastStatic = null;
+          }
+
+          let dg = this.dynamic.process({ landmarks: lm, timestamp: ts });
+          if (dg) {
+            // Flip for mirrored front camera
+            if (currentFacing === "user") {
+              dg = dg === "SwipeLeft" ? "SwipeRight" : "SwipeLeft";
+            }
+            const e = { gesture: dg, timestamp: ts, landmarks: lm };
+            this.emit(dg, e);
+            this.emit("gesture", e);
+          }
+        }
+      }
+
+      // =====================================================================
+      // App State
+      // =====================================================================
+      const objects = document.querySelectorAll(".carousel-object");
+      let currentIndex = 0;
+      let menuVisible = false;
+      let currentFacing = "user";
+      let swipeTimeout = null;
+
+      const indicatorEl = document.getElementById("gesture-indicator");
+      const menuPanel = document.getElementById("menu-panel");
+      const loadingEl = document.getElementById("loading");
+      const pipVideo = document.getElementById("pipVideo");
+
+      function showObject(index) {
+        objects.forEach((obj, i) => {
+          obj.setAttribute("visible", i === index ? "true" : "false");
+        });
+      }
+
+      function showIndicator(text, className) {
+        indicatorEl.textContent = text;
+        indicatorEl.className = `active ${className}`;
+      }
+
+      // =====================================================================
+      // SDK Setup
+      // =====================================================================
+      const sdk = new GestureSDK();
+
+      sdk.on("OpenPalm", (e) => {
+        showIndicator("✋ Open Palm — Menu", "OpenPalm");
+        if (!menuVisible) {
+          menuVisible = true;
+          menuPanel.classList.add("visible");
+        }
+      });
+
+      sdk.on("Fist", (e) => {
+        showIndicator("✊ Fist — Close", "Fist");
+        if (menuVisible) {
+          menuVisible = false;
+          menuPanel.classList.remove("visible");
+        }
+      });
+
+      sdk.on("SwipeLeft", (e) => {
+        currentIndex = (currentIndex - 1 + objects.length) % objects.length;
+        showObject(currentIndex);
+        showIndicator("👈 Swipe Left — Prev", "SwipeLeft");
+        clearTimeout(swipeTimeout);
+        swipeTimeout = setTimeout(() => {
+          indicatorEl.textContent = "Waiting for gesture...";
+          indicatorEl.className = "";
+        }, 1200);
+      });
+
+      sdk.on("SwipeRight", (e) => {
+        currentIndex = (currentIndex + 1) % objects.length;
+        showObject(currentIndex);
+        showIndicator("👉 Swipe Right — Next", "SwipeRight");
+        clearTimeout(swipeTimeout);
+        swipeTimeout = setTimeout(() => {
+          indicatorEl.textContent = "Waiting for gesture...";
+          indicatorEl.className = "";
+        }, 1200);
+      });
+
+      sdk.on("handFound", () => {
+        indicatorEl.textContent = "Hand detected!";
+        indicatorEl.className = "";
+      });
+
+      sdk.on("handLost", () => {
+        indicatorEl.textContent = "Waiting for hand...";
+        indicatorEl.className = "";
+        if (menuVisible) {
+          menuVisible = false;
+          menuPanel.classList.remove("visible");
+        }
+      });
+
+      // =====================================================================
+      // MediaPipe Camera Wiring
+      // =====================================================================
+      const hands = new Hands({
+        locateFile: (file) =>
+          `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`,
+      });
+      hands.setOptions({
+        maxNumHands: 1,
+        modelComplexity: 1,
+        minDetectionConfidence: 0.6,
+        minTrackingConfidence: 0.6,
+      });
+
+      hands.onResults((results) => {
+        if (!results.multiHandLandmarks || results.multiHandLandmarks.length === 0) {
+          sdk.processFrame(null, Date.now());
+        } else {
+          sdk.processFrame(results.multiHandLandmarks[0], Date.now());
+        }
+      });
+
+      // Start camera with PiP preview
+      async function startCamera() {
+        try {
+          const camera = new Camera(pipVideo, {
+            onFrame: async () => { await hands.send({ image: pipVideo }); },
+            width: 640,
+            height: 480,
+            facingMode: currentFacing,
+          });
+          await camera.start();
+          loadingEl.classList.add("hidden");
+        } catch (err) {
+          loadingEl.textContent = "Camera error: " + err.message;
+          console.error(err);
+        }
+      }
+
+      startCamera();
+    </script>
+  </body>
+</html>
