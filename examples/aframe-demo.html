@@ -584,6 +584,16 @@
             console.warn("Failed to stop previous camera:", e);
           }
         }
+        if (pipVideo && pipVideo.srcObject) {
+          try {
+            const stream = pipVideo.srcObject;
+            const tracks = stream.getTracks();
+            tracks.forEach((track) => track.stop());
+            pipVideo.srcObject = null;
+          } catch (e) {
+            console.warn("Failed to stop previous camera tracks:", e);
+          }
+        }
 
         const pipContainer = document.getElementById("camera-pip");
         if (currentFacing === "user") {

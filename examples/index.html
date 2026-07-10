@@ -239,6 +239,31 @@
       let cameraInstance = null;
       let swipeTimeout = null;
 
+      // --- Constants and helpers for debug display ---
+      const CURL_THRESH = 100;
+      const EXTEND_THRESH = 160;
+      const THUMB_RATIO = 0.65;
+
+      const FINGER_JOINTS = {
+        index: [5, 6, 8],
+        middle: [9, 10, 12],
+        ring: [13, 14, 16],
+        pinky: [17, 18, 20],
+      };
+
+      function fingerAngle(lm, finger) {
+        const joints = FINGER_JOINTS[finger];
+        if (!joints) return 0;
+        const [mcp, pip, tip] = joints;
+        return Mudra.angleAt(lm[mcp], lm[pip], lm[tip]);
+      }
+
+      function thumbExtendRatio(lm) {
+        const size = Mudra.palmSize(lm);
+        if (size === 0) return 0;
+        return Mudra.distance(lm[4], lm[5]) / size; // THUMB_TIP -> INDEX_MCP
+      }
+
       // --- Create SDK instance ---
       const sdk = new Mudra.GestureSDK({
         bufferWindowMs: 600, // Customize your rolling buffer window here (ms)
@@ -295,6 +320,12 @@
       });
 
       hands.onResults((results) => {
+        // Adjust canvas dimensions to match video stream if they don't match
+        if (videoEl.videoWidth && videoEl.videoHeight && (canvasEl.width !== videoEl.videoWidth || canvasEl.height !== videoEl.videoHeight)) {
+          canvasEl.width = videoEl.videoWidth;
+          canvasEl.height = videoEl.videoHeight;
+        }
+
         ctx.save();
         ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
 
@@ -308,7 +339,8 @@
         const lm = results.multiHandLandmarks[0];
 
         // Draw skeleton
-        window.drawConnectors(ctx, lm, window.HAND_CONNECTIONS, { color: "#4ade80", lineWidth: 2 });
+        const handConnections = window.HAND_CONNECTIONS || (typeof Hands !== "undefined" ? Hands.HAND_CONNECTIONS : []);
+        window.drawConnectors(ctx, lm, handConnections, { color: "#4ade80", lineWidth: 2 });
         window.drawLandmarks(ctx, lm, { color: "#facc15", lineWidth: 1, radius: 3 });
 
         // Feed frame into SDK — this triggers all the event callbacks above
@@ -333,6 +365,16 @@
       async function startCamera() {
         if (cameraInstance) {
           try { await cameraInstance.stop(); } catch (e) { console.warn(e); }
+        }
+        if (videoEl.srcObject) {
+          try {
+            const stream = videoEl.srcObject;
+            const tracks = stream.getTracks();
+            tracks.forEach((track) => track.stop());
+            videoEl.srcObject = null;
+          } catch (e) {
+            console.warn("Failed to stop camera tracks:", e);
+          }
         }
 
         if (currentFacingMode === "user") {
