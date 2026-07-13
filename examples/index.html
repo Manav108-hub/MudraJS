@@ -353,10 +353,12 @@
           .map((f) => `${f.padEnd(6)} angle=${fingerAngle(lm, f).toFixed(1)}°`)
           .join("\n");
         const tRatio = thumbExtendRatio(lm).toFixed(2);
+        const liveVector = Mudra.extractFeatureVector(lm);
         debugEl.textContent =
           `thumb  ratio=${tRatio} (extend >${THUMB_RATIO})\n` +
           angles +
-          `\n(extend >${EXTEND_THRESH}°, curl <${CURL_THRESH}°)`;
+          `\n(extend >${EXTEND_THRESH}°, curl <${CURL_THRESH}°)\n\n` +
+          `Live 5D Vector: [${liveVector.map(v => v.toFixed(2)).join(", ")}]`;
 
         ctx.restore();
       });

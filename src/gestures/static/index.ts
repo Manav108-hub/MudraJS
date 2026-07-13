@@ -1,20 +1,71 @@
-import { Landmark, StaticGestureName } from "../../types";
-import { isOpenPalm } from "./openPalm";
-import { isFist } from "./fist";
-
-export { isOpenPalm } from "./openPalm";
-export { isFist } from "./fist";
+import { Landmark, StaticGestureName, LANDMARK } from "../../types";
+import { distance, angleAt, palmSize } from "../../utils/geometry";
+import { GESTURE_TEMPLATES } from "./templates";
 
 /**
- * Classifies a single hand frame into one static gesture, or null if none match.
- *
- * This is the function the SDK layer (Phase 4) will call once per frame.
- * As more static gestures are added (Point, Pinch, etc.), they get registered
- * here in priority order — order matters if two classifiers could ever both
- * return true for an ambiguous hand pose.
+ * Extracts a 5-dimensional feature vector from hand landmarks:
+ * - Dimensions 0-3: Joint angle (MCP -> PIP -> TIP) for Index, Middle, Ring, Pinky,
+ *   normalized to [0, 1] by dividing by 180.
+ * - Dimension 4: Thumb extension ratio (tip to index-MCP distance normalized
+ *   by palm size), capped at 1.0.
+ */
+export function extractFeatureVector(landmarks: Landmark[]): number[] {
+  const fingers = [
+    [LANDMARK.INDEX_MCP, LANDMARK.INDEX_PIP, LANDMARK.INDEX_TIP],
+    [LANDMARK.MIDDLE_MCP, LANDMARK.MIDDLE_PIP, LANDMARK.MIDDLE_TIP],
+    [LANDMARK.RING_MCP, LANDMARK.RING_PIP, LANDMARK.RING_TIP],
+    [LANDMARK.PINKY_MCP, LANDMARK.PINKY_PIP, LANDMARK.PINKY_TIP],
+  ];
+
+  // 4 finger angles
+  const vector = fingers.map(([mcp, pip, tip]) => {
+    const angle = angleAt(landmarks[mcp], landmarks[pip], landmarks[tip]);
+    return angle / 180.0;
+  });
+
+  // 5th dimension: Thumb extension ratio
+  const pSize = palmSize(landmarks);
+  let thumbRatio = 0;
+  if (pSize > 0) {
+    const dist = distance(landmarks[LANDMARK.THUMB_TIP], landmarks[LANDMARK.INDEX_MCP]);
+    thumbRatio = Math.min(1.0, dist / pSize);
+  }
+  vector.push(thumbRatio);
+
+  return vector;
+}
+
+/**
+ * Classifies a single hand frame into a static gesture using Euclidean distance
+ * template matching against GESTURE_TEMPLATES.
  */
 export function classifyStaticGesture(landmarks: Landmark[]): StaticGestureName | null {
-  if (isOpenPalm(landmarks)) return "OpenPalm";
-  if (isFist(landmarks)) return "Fist";
-  return null;
+  const liveVector = extractFeatureVector(landmarks);
+
+  let bestMatch: StaticGestureName | null = null;
+  let minDistance = Infinity;
+
+  for (const template of GESTURE_TEMPLATES) {
+    let sumSq = 0;
+    for (let i = 0; i < liveVector.length; i++) {
+      sumSq += Math.pow(liveVector[i] - template.vector[i], 2);
+    }
+    const dist = Math.sqrt(sumSq);
+
+    if (dist < template.threshold && dist < minDistance) {
+      minDistance = dist;
+      bestMatch = template.name as StaticGestureName;
+    }
+  }
+
+  return bestMatch;
+}
+
+// Keep legacy functions for backward compatibility, mapped to the new engine
+export function isOpenPalm(landmarks: Landmark[]): boolean {
+  return classifyStaticGesture(landmarks) === "OpenPalm";
+}
+
+export function isFist(landmarks: Landmark[]): boolean {
+  return classifyStaticGesture(landmarks) === "Fist";
 }

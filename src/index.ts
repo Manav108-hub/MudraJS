@@ -17,9 +17,8 @@ export type {
 export { LANDMARK } from "./types";
 
 // --- Low-level API (for advanced users who want direct classifier access) ---
-export { classifyStaticGesture } from "./gestures/static/index";
-export { isOpenPalm } from "./gestures/static/openPalm";
-export { isFist } from "./gestures/static/fist";
+export { classifyStaticGesture, isOpenPalm, isFist, extractFeatureVector } from "./gestures/static/index";
+export type { StaticGestureTemplate } from "./gestures/static/templates";
 export { DynamicGestureEngine } from "./gestures/dynamic/index";
 export { FrameBuffer, computeTrajectory } from "./gestures/dynamic/index";
 export type { Trajectory, Direction } from "./gestures/dynamic/trajectory";

@@ -1,7 +1,5 @@
 import { Landmark } from "../src/types";
-import { isOpenPalm } from "../src/gestures/static/openPalm";
-import { isFist } from "../src/gestures/static/fist";
-import { classifyStaticGesture } from "../src/gestures/static";
+import { isOpenPalm, isFist, classifyStaticGesture } from "../src/gestures/static";
 
 /**
  * Builds a synthetic 21-point hand in a given pose, so we can sanity-check
