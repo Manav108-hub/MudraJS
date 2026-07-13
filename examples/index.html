@@ -130,6 +130,21 @@
         box-shadow: 0 0 20px rgba(248, 113, 113, 0.15);
         transform: scale(1.05);
       }
+      .gesture-badge.PeaceSign {
+        color: #818cf8;
+        background: rgba(129, 140, 248, 0.12);
+        border-color: rgba(129, 140, 248, 0.3);
+        box-shadow: 0 0 20px rgba(129, 140, 248, 0.15);
+        transform: scale(1.05);
+      }
+      .gesture-badge.Shoot {
+        color: #fb923c;
+        background: rgba(251, 146, 60, 0.12);
+        border-color: rgba(251, 146, 60, 0.3);
+        box-shadow: 0 0 20px rgba(251, 146, 60, 0.15);
+        transform: scale(1.05);
+      }
+
       .gesture-badge.SwipeLeft {
         color: #38bdf8;
         background: rgba(56, 189, 248, 0.12);
@@ -267,7 +282,7 @@
       // --- Create SDK instance ---
       const sdk = new Mudra.GestureSDK({
         bufferWindowMs: 600, // Customize your rolling buffer window here (ms)
-        cooldownMs: 700,      // Customize your cooldown window here (ms)
+        cooldownMs: 700, // Customize your cooldown window here (ms)
       });
 
       // --- Subscribe to gesture events ---
@@ -281,14 +296,27 @@
         labelEl.className = "gesture-badge Fist";
       });
 
+      sdk.on("Peace Sign", (e) => {
+        labelEl.textContent = "Peace Sign Detected";
+        labelEl.className = "gesture-badge PeaceSign";
+      });
+
+      sdk.on("Shoot", (e) => {
+        labelEl.textContent = "Shoot Gesture Detected";
+        labelEl.className = "gesture-badge Shoot";
+      });
+      });
+
       sdk.on("gesture", (e) => {
         if (e.gesture === "SwipeLeft" || e.gesture === "SwipeRight") {
           let displayGesture = e.gesture;
           // Flip for mirrored front camera
           if (currentFacingMode === "user") {
-            displayGesture = displayGesture === "SwipeLeft" ? "SwipeRight" : "SwipeLeft";
+            displayGesture =
+              displayGesture === "SwipeLeft" ? "SwipeRight" : "SwipeLeft";
           }
-          dynamicLabelEl.textContent = displayGesture === "SwipeLeft" ? "Swipe Left!" : "Swipe Right!";
+          dynamicLabelEl.textContent =
+            displayGesture === "SwipeLeft" ? "Swipe Left!" : "Swipe Right!";
           dynamicLabelEl.className = "gesture-badge " + displayGesture;
 
           if (swipeTimeout) clearTimeout(swipeTimeout);
@@ -321,7 +349,12 @@
 
       hands.onResults((results) => {
         // Adjust canvas dimensions to match video stream if they don't match
-        if (videoEl.videoWidth && videoEl.videoHeight && (canvasEl.width !== videoEl.videoWidth || canvasEl.height !== videoEl.videoHeight)) {
+        if (
+          videoEl.videoWidth &&
+          videoEl.videoHeight &&
+          (canvasEl.width !== videoEl.videoWidth ||
+            canvasEl.height !== videoEl.videoHeight)
+        ) {
           canvasEl.width = videoEl.videoWidth;
           canvasEl.height = videoEl.videoHeight;
         }
@@ -329,7 +362,10 @@
         ctx.save();
         ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
 
-        if (!results.multiHandLandmarks || results.multiHandLandmarks.length === 0) {
+        if (
+          !results.multiHandLandmarks ||
+          results.multiHandLandmarks.length === 0
+        ) {
           // Tell SDK no hand this frame
           sdk.processFrame(null, Date.now());
           ctx.restore();
@@ -339,12 +375,22 @@
         const lm = results.multiHandLandmarks[0];
 
         // Draw skeleton
-        const handConnections = window.HAND_CONNECTIONS || (typeof Hands !== "undefined" ? Hands.HAND_CONNECTIONS : []);
-        window.drawConnectors(ctx, lm, handConnections, { color: "#4ade80", lineWidth: 2 });
-        window.drawLandmarks(ctx, lm, { color: "#facc15", lineWidth: 1, radius: 3 });
+        const handConnections =
+          window.HAND_CONNECTIONS ||
+          (typeof Hands !== "undefined" ? Hands.HAND_CONNECTIONS : []);
+        window.drawConnectors(ctx, lm, handConnections, {
+          color: "#4ade80",
+          lineWidth: 2,
+        });
+        window.drawLandmarks(ctx, lm, {
+          color: "#facc15",
+          lineWidth: 1,
+          radius: 3,
+        });
 
         // Feed frame into SDK — this triggers all the event callbacks above
-        const handedness = results.multiHandedness?.[0]?.label === "Left" ? "Left" : "Right";
+        const handedness =
+          results.multiHandedness?.[0]?.label === "Left" ? "Left" : "Right";
         const confidence = results.multiHandedness?.[0]?.score;
         sdk.processFrame(lm, Date.now(), handedness, confidence);
 
@@ -358,7 +404,7 @@
           `thumb  ratio=${tRatio} (extend >${THUMB_RATIO})\n` +
           angles +
           `\n(extend >${EXTEND_THRESH}°, curl <${CURL_THRESH}°)\n\n` +
-          `Live 5D Vector: [${liveVector.map(v => v.toFixed(2)).join(", ")}]`;
+          `Live 5D Vector: [${liveVector.map((v) => v.toFixed(2)).join(", ")}]`;
 
         ctx.restore();
       });
@@ -366,7 +412,11 @@
       // --- Camera ---
       async function startCamera() {
         if (cameraInstance) {
-          try { await cameraInstance.stop(); } catch (e) { console.warn(e); }
+          try {
+            await cameraInstance.stop();
+          } catch (e) {
+            console.warn(e);
+          }
         }
         if (videoEl.srcObject) {
           try {
@@ -390,8 +440,11 @@
         try {
           statusEl.textContent = "Starting camera...";
           cameraInstance = new Camera(videoEl, {
-            onFrame: async () => { await hands.send({ image: videoEl }); },
-            width: 640, height: 480,
+            onFrame: async () => {
+              await hands.send({ image: videoEl });
+            },
+            width: 640,
+            height: 480,
             facingMode: currentFacingMode,
           });
           await cameraInstance.start();
@@ -403,7 +456,8 @@
       }
 
       toggleCamBtn.addEventListener("click", () => {
-        currentFacingMode = currentFacingMode === "user" ? "environment" : "user";
+        currentFacingMode =
+          currentFacingMode === "user" ? "environment" : "user";
         startCamera();
       });
 

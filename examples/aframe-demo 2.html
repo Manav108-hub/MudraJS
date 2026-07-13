@@ -451,6 +451,16 @@
         });
       }
 
+      function resetIndicator() {
+        indicatorEl.textContent = "Waiting for gesture...";
+        indicatorEl.className = "";
+        const vrIndicator = document.getElementById("vr-indicator");
+        if (vrIndicator) {
+          vrIndicator.setAttribute("value", "Waiting for gesture...");
+          vrIndicator.setAttribute("color", "#fff");
+        }
+      }
+
       function showIndicator(text, className) {
         indicatorEl.textContent = text;
         indicatorEl.className = `active ${className}`;
@@ -462,6 +472,8 @@
           else if (className === "Fist") color = "#f87171";
           else if (className === "SwipeLeft") color = "#38bdf8";
           else if (className === "SwipeRight") color = "#a78bfa";
+          else if (className === "PeaceSign") color = "#818cf8";
+          else if (className === "Shoot") color = "#fb923c";
           vrIndicator.setAttribute("color", color);
         }
       }
@@ -491,6 +503,22 @@
         }
       });
 
+      sdk.on("Peace Sign", (e) => {
+        showIndicator("✌ Peace Sign Detected", "PeaceSign");
+        clearTimeout(swipeTimeout);
+        swipeTimeout = setTimeout(() => {
+          resetIndicator();
+        }, 1500);
+      });
+
+      sdk.on("Shoot", (e) => {
+        showIndicator("🔫 Shoot Gesture Detected", "Shoot");
+        clearTimeout(swipeTimeout);
+        swipeTimeout = setTimeout(() => {
+          resetIndicator();
+        }, 1500);
+      });
+
       function handleSwipe(gestureName) {
         let displayGesture = gestureName;
         // Flip for mirrored front camera
@@ -511,13 +539,7 @@
 
         clearTimeout(swipeTimeout);
         swipeTimeout = setTimeout(() => {
-          indicatorEl.textContent = "Waiting for gesture...";
-          indicatorEl.className = "";
-          const vrIndicator = document.getElementById("vr-indicator");
-          if (vrIndicator) {
-            vrIndicator.setAttribute("value", "Waiting for gesture...");
-            vrIndicator.setAttribute("color", "#fff");
-          }
+          resetIndicator();
         }, 1200);
       }
 

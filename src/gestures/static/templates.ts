@@ -18,5 +18,25 @@ export const GESTURE_TEMPLATES: StaticGestureTemplate[] = [
     // 1 thumb tucked (ratio ~0.1 - 0.2 normalized)
     vector: [0.3, 0.3, 0.3, 0.3, 0.18],
     threshold: 0.3
+  },
+
+  {
+    name: "Peace Sign",
+    // 4 curled fingers (angles ~50-80 deg -> ~0.25 - 0.35 normalized)
+    // 1 thumb tucked (ratio ~0.1 - 0.2 normalized)
+    vector: [0.97, 0.97, 0.15, 0.22, 0.36],
+    threshold: 0.3
+  },
+    {
+    name: "Shoot",
+    // Hand rotated sideways (MediaPipe occlusion - Ring/Pinky look extended)
+    vector: [0.95, 0.32, 0.50, 0.86, 0.93],
+    threshold: 0.3
+  },
+  {
+    name: "Shoot",
+    // Hand facing camera flat (Ring/Pinky clearly curled)
+    vector: [0.95, 0.30, 0.30, 0.30, 0.85],
+    threshold: 0.3
   }
 ];
