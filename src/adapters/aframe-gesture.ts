@@ -7,7 +7,7 @@
  * Usage (after loading the SDK UMD bundle or importing as ESM):
  *
  * ```html
- * <script src="gesture-sdk.umd.js"></script>
+ * <script src="mudra.umd.js"></script>
  * <script src="aframe-gesture.js"></script>
  *
  * <a-entity gesture-controls="facingMode: user; maxHands: 1">
@@ -38,7 +38,7 @@ declare const AFRAME: any;
 export function registerGestureComponent(): void {
   if (typeof AFRAME === "undefined") {
     console.warn(
-      "gesture-sdk: A-Frame not found. Load A-Frame before registering gesture-controls.",
+      "MudraJS: A-Frame not found. Load A-Frame before registering gesture-controls.",
     );
     return;
   }
