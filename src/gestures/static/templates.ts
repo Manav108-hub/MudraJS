@@ -44,5 +44,11 @@ export const GESTURE_TEMPLATES: StaticGestureTemplate[] = [
     // Double-finger gun shape (Index and Middle straight, Thumb extended)
     vector: [0.98, 0.98, 0.18, 0.22, 0.70],
     threshold: 0.3
+  },
+  {
+    name: "Point",
+    // Single extended index finger, other fingers curled, thumb curled
+    vector: [0.98, 0.16, 0.15, 0.18, 0.20],
+    threshold: 0.20
   }
 ];

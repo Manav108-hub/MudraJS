@@ -46,7 +46,7 @@ export const LANDMARK = {
 } as const;
 
 /** Static gesture names recognized in V1. */
-export type StaticGestureName = "OpenPalm" | "Fist" | "Peace Sign" | "Shoot";
+export type StaticGestureName = "OpenPalm" | "Fist" | "Peace Sign" | "Shoot" | "Point";
 
 /** Dynamic gesture names recognized in V1. */
 export type DynamicGestureName = "SwipeLeft" | "SwipeRight" | "Click";
@@ -68,11 +68,14 @@ export interface SDKEventMap {
   Fist: (event: GestureEvent) => void;
   "Peace Sign": (event: GestureEvent) => void;
   Shoot: (event: GestureEvent) => void;
+  Point: (event: GestureEvent) => void;
   SwipeLeft: (event: GestureEvent) => void;
   SwipeRight: (event: GestureEvent) => void;
   Click: (event: GestureEvent) => void;
   /** Fires for ANY recognized gesture. */
   gesture: (event: GestureEvent) => void;
+  /** Fires when a recognized static gesture is no longer detected (hand returned to neutral). */
+  gestureClear: () => void;
   /** Hand entered the frame (after hysteresis). */
   handFound: () => void;
   /** Hand left the frame (after hysteresis). */

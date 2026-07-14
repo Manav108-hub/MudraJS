@@ -116,6 +116,9 @@ export class GestureSDK extends EventEmitter {
     } else {
       // Hand is visible but no static gesture matches — reset so the next
       // occurrence of the same gesture fires immediately
+      if (this.lastStaticGesture !== null) {
+        this.emit("gestureClear");
+      }
       this.lastStaticGesture = null;
     }
 

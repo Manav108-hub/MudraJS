@@ -135,6 +135,19 @@ console.log("\n--- Test 2: Static gesture events + debounce ---");
   // Frame 4: Switch back to OpenPalm — new gesture again
   sdk.processFrame(palm, 1200);
   assert(events.length === 3, "OpenPalm fires again after switching away and back");
+
+  // Frame 5: Transition to neutral pose (no gesture) — should fire gestureClear
+  let clearFired = false;
+  sdk.on("gestureClear", () => { clearFired = true; });
+  
+  // Create a neutral pose landmarks (just index extended, middle/ring/pinky/thumb curled)
+  const neutral = buildHand("fist");
+  neutral[6] = { x: 0.5, y: 0.45, z: 0 };
+  neutral[7] = { x: 0.5, y: 0.37, z: 0 };
+  neutral[8] = { x: 0.5, y: 0.3, z: 0 };
+  
+  sdk.processFrame(neutral, 1300);
+  assert(clearFired === true, "gestureClear event fires when transitioning to neutral pose");
 }
 
 // ==========================================================================

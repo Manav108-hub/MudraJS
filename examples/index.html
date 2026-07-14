@@ -144,6 +144,13 @@
         box-shadow: 0 0 20px rgba(251, 146, 60, 0.15);
         transform: scale(1.05);
       }
+      .gesture-badge.Point {
+        color: #06b6d4;
+        background: rgba(6, 182, 212, 0.12);
+        border-color: rgba(6, 182, 212, 0.3);
+        box-shadow: 0 0 20px rgba(6, 182, 212, 0.15);
+        transform: scale(1.05);
+      }
 
       .gesture-badge.SwipeLeft {
         color: #38bdf8;
@@ -311,6 +318,16 @@
       sdk.on("Shoot", (e) => {
         labelEl.textContent = "Shoot Gesture Detected";
         labelEl.className = "gesture-badge Shoot";
+      });
+
+      sdk.on("Point", (e) => {
+        labelEl.textContent = "Point Detected";
+        labelEl.className = "gesture-badge Point";
+      });
+
+      sdk.on("gestureClear", () => {
+        labelEl.textContent = "No static gesture";
+        labelEl.className = "gesture-badge none";
       });
 
       sdk.on("Click", (e) => {

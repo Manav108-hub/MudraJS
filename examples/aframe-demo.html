@@ -468,6 +468,7 @@
           else if (className === "SwipeRight") color = "#a78bfa";
           else if (className === "PeaceSign") color = "#818cf8";
           else if (className === "Shoot") color = "#fb923c";
+          else if (className === "Point") color = "#06b6d4";
           else if (className === "Click") color = "#10b981";
           vrIndicator.setAttribute("color", color);
         }
@@ -498,6 +499,10 @@
         }
       });
 
+      sdk.on("gestureClear", () => {
+        resetIndicator();
+      });
+
       sdk.on("Peace Sign", (e) => {
         showIndicator("✌ Peace Sign Detected", "PeaceSign");
         clearTimeout(swipeTimeout);
@@ -508,6 +513,14 @@
 
       sdk.on("Shoot", (e) => {
         showIndicator("🔫 Shoot Gesture Detected", "Shoot");
+        clearTimeout(swipeTimeout);
+        swipeTimeout = setTimeout(() => {
+          resetIndicator();
+        }, 1500);
+      });
+
+      sdk.on("Point", (e) => {
+        showIndicator("👉 Point Detected", "Point");
         clearTimeout(swipeTimeout);
         swipeTimeout = setTimeout(() => {
           resetIndicator();

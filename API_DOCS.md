@@ -228,7 +228,7 @@ interface GestureEvent {
 ### `GestureName`
 
 ```typescript
-type StaticGestureName = "OpenPalm" | "Fist" | "Peace Sign" | "Shoot";
+type StaticGestureName = "OpenPalm" | "Fist" | "Peace Sign" | "Shoot" | "Point";
 type DynamicGestureName = "SwipeLeft" | "SwipeRight" | "Click";
 type GestureName = StaticGestureName | DynamicGestureName;
 ```

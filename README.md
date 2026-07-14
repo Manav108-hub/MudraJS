@@ -49,6 +49,7 @@ That's it. The SDK handles debouncing, hand presence tracking, and all the inter
 | `Fist` | Static | All 5 fingers curled |
 | `Peace Sign` | Static | Index & Middle extended, Ring & Pinky curled, Thumb tucked |
 | `Shoot` | Static | Single-finger or double-finger gun shape (Thumb extended up) |
+| `Point` | Static | Single extended index finger, other fingers curled, thumb curled/tucked |
 | `Click` | Dynamic | 3D relative Z-depth push-and-pull tapping motion (Air Tap) |
 | `SwipeLeft` | Dynamic | Fast horizontal leftward hand motion |
 | `SwipeRight` | Dynamic | Fast horizontal rightward hand motion |
