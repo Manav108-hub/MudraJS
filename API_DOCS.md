@@ -1,4 +1,4 @@
-# API Reference — gesture-sdk v1.0.0
+# API Reference — MudraJS v1.0.0
 
 ## Table of Contents
 
@@ -17,11 +17,11 @@
 ### Option 1: npm (ESM)
 
 ```bash
-npm install gesture-sdk
+npm install mudra.js
 ```
 
 ```javascript
-import { GestureSDK, MediaPipeSource } from 'gesture-sdk';
+import { GestureSDK, MediaPipeSource } from 'mudra.js';
 
 const sdk = new GestureSDK();
 
@@ -43,9 +43,9 @@ await source.start();
 ### Option 2: Script tag (UMD)
 
 ```html
-<script src="gesture-sdk.umd.js"></script>
+<script src="dist/mudra.umd.js"></script>
 <script>
-  const sdk = new GestureSDK.GestureSDK();
+  const sdk = new Mudra.GestureSDK();
   sdk.on('OpenPalm', (e) => console.log('Palm!', e));
 </script>
 ```
@@ -228,8 +228,8 @@ interface GestureEvent {
 ### `GestureName`
 
 ```typescript
-type StaticGestureName = "OpenPalm" | "Fist";
-type DynamicGestureName = "SwipeLeft" | "SwipeRight";
+type StaticGestureName = "OpenPalm" | "Fist" | "Peace Sign" | "Shoot";
+type DynamicGestureName = "SwipeLeft" | "SwipeRight" | "Click";
 type GestureName = StaticGestureName | DynamicGestureName;
 ```
 
@@ -241,16 +241,16 @@ For advanced users who want direct access to the classifiers without the SDK wra
 
 ```javascript
 import {
-  classifyStaticGesture,  // (landmarks) => "OpenPalm" | "Fist" | null
+  classifyStaticGesture,  // (landmarks) => StaticGestureName | null
   isOpenPalm,             // (landmarks) => boolean
   isFist,                 // (landmarks) => boolean
-  DynamicGestureEngine,   // stateful swipe detector
+  DynamicGestureEngine,   // stateful dynamic detector
   isFingerExtended,       // (landmarks, fingerName) => boolean
   isFingerCurled,         // (landmarks, fingerName) => boolean
   distance,               // (a, b) => number
   angleAt,                // (a, b, c) => degrees
   palmSize,               // (landmarks) => number
-} from 'gesture-sdk';
+} from 'mudra.js';
 ```
 
 ---
@@ -285,8 +285,8 @@ hands.onResults((results) => {
 ```javascript
 const sdk = new GestureSDK({
   staticDebounceMs: 500,        // slower re-fire for static gestures
-  bufferWindowMs: 800,          // longer window = detects slower swipes
-  cooldownMs: 1000,             // longer cooldown between swipes
+  bufferWindowMs: 800,          // longer window = detects slower swipes/clicks
+  cooldownMs: 1000,             // longer cooldown between dynamic gestures
   minConfidence: 0.8,           // reject low-confidence detections
   handFoundHysteresis: 5,       // need 5 consecutive frames to confirm hand
   handLostHysteresis: 10,       // wait 10 absent frames before declaring lost
@@ -296,9 +296,9 @@ const sdk = new GestureSDK({
 ### A-Frame integration
 
 ```html
-<!-- Load A-Frame and gesture SDK -->
+<!-- Load A-Frame and MudraJS -->
 <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
-<script src="gesture-sdk.umd.js"></script>
+<script src="dist/mudra.umd.js"></script>
 
 <a-scene>
   <a-entity id="menu" visible="false">
@@ -306,7 +306,7 @@ const sdk = new GestureSDK({
   </a-entity>
 
   <script>
-    const sdk = new GestureSDK.GestureSDK();
+    const sdk = new Mudra.GestureSDK();
     sdk.on('OpenPalm', () => {
       document.getElementById('menu').setAttribute('visible', true);
     });
