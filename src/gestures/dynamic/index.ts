@@ -2,6 +2,7 @@ import { HandFrame, DynamicGestureName } from "../../types";
 import { FrameBuffer } from "./frameBuffer";
 import { DynamicGestureStateMachine } from "./stateMachine";
 import { classifySwipe } from "./swipe";
+import { classifyClick } from "./click";
 
 export type { DynamicGestureName } from "../../types";
 export { FrameBuffer } from "./frameBuffer";
@@ -38,10 +39,10 @@ export class DynamicGestureEngine {
 
     this.buffer.push(frame);
 
-    const gesture = classifySwipe(this.buffer);
+    const gesture = classifySwipe(this.buffer) || classifyClick(this.buffer);
     if (gesture) {
       this.stateMachine.markFired(frame.timestamp);
-      this.buffer.clear(); // require genuinely fresh motion before the next swipe can fire
+      this.buffer.clear(); // require genuinely fresh motion before the next swipe/click can fire
       return gesture;
     }
     return null;

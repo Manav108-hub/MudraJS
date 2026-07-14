@@ -25,7 +25,7 @@ export const GESTURE_TEMPLATES: StaticGestureTemplate[] = [
     // 4 curled fingers (angles ~50-80 deg -> ~0.25 - 0.35 normalized)
     // 1 thumb tucked (ratio ~0.1 - 0.2 normalized)
     vector: [0.97, 0.97, 0.15, 0.22, 0.36],
-    threshold: 0.3
+    threshold: 0.20
   },
     {
     name: "Shoot",
@@ -37,6 +37,12 @@ export const GESTURE_TEMPLATES: StaticGestureTemplate[] = [
     name: "Shoot",
     // Hand facing camera flat (Ring/Pinky clearly curled)
     vector: [0.95, 0.30, 0.30, 0.30, 0.85],
+    threshold: 0.3
+  },
+  {
+    name: "Shoot",
+    // Double-finger gun shape (Index and Middle straight, Thumb extended)
+    vector: [0.98, 0.98, 0.18, 0.22, 0.70],
     threshold: 0.3
   }
 ];

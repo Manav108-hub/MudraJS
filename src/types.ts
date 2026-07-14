@@ -49,7 +49,7 @@ export const LANDMARK = {
 export type StaticGestureName = "OpenPalm" | "Fist" | "Peace Sign" | "Shoot";
 
 /** Dynamic gesture names recognized in V1. */
-export type DynamicGestureName = "SwipeLeft" | "SwipeRight";
+export type DynamicGestureName = "SwipeLeft" | "SwipeRight" | "Click";
 
 /** Any gesture the SDK can emit. */
 export type GestureName = StaticGestureName | DynamicGestureName;
@@ -70,6 +70,7 @@ export interface SDKEventMap {
   Shoot: (event: GestureEvent) => void;
   SwipeLeft: (event: GestureEvent) => void;
   SwipeRight: (event: GestureEvent) => void;
+  Click: (event: GestureEvent) => void;
   /** Fires for ANY recognized gesture. */
   gesture: (event: GestureEvent) => void;
   /** Hand entered the frame (after hysteresis). */

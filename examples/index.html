@@ -159,6 +159,13 @@
         box-shadow: 0 0 20px rgba(167, 139, 250, 0.15);
         transform: scale(1.05);
       }
+      .gesture-badge.Click {
+        color: #10b981;
+        background: rgba(16, 185, 129, 0.12);
+        border-color: rgba(16, 185, 129, 0.3);
+        box-shadow: 0 0 20px rgba(16, 185, 129, 0.15);
+        transform: scale(1.08);
+      }
       .gesture-badge.none {
         color: #94a3b8;
         font-weight: 500;
@@ -197,7 +204,7 @@
     </p>
 
     <div class="stage mirror">
-      <video id="inputVideo" playsinline></video>
+      <video id="inputVideo" playsinline autoplay muted></video>
       <canvas id="overlay" width="640" height="480"></canvas>
     </div>
 
@@ -282,7 +289,7 @@
       // --- Create SDK instance ---
       const sdk = new Mudra.GestureSDK({
         bufferWindowMs: 600, // Customize your rolling buffer window here (ms)
-        cooldownMs: 700, // Customize your cooldown window here (ms)
+        cooldownMs: 350, // Customize your cooldown window here (ms)
       });
 
       // --- Subscribe to gesture events ---
@@ -304,6 +311,17 @@
       sdk.on("Shoot", (e) => {
         labelEl.textContent = "Shoot Gesture Detected";
         labelEl.className = "gesture-badge Shoot";
+      });
+
+      sdk.on("Click", (e) => {
+        dynamicLabelEl.textContent = "Air Click!";
+        dynamicLabelEl.className = "gesture-badge Click";
+
+        if (swipeTimeout) clearTimeout(swipeTimeout);
+        swipeTimeout = setTimeout(() => {
+          dynamicLabelEl.textContent = "No dynamic gesture";
+          dynamicLabelEl.className = "gesture-badge none";
+        }, 1000);
       });
 
       sdk.on("gesture", (e) => {
