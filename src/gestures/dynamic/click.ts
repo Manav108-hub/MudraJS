@@ -1,6 +1,9 @@
 import { DynamicGestureName } from "../../types";
 import { FrameBuffer } from "./frameBuffer";
 
+/**
+ * 3-frame moving average (box filter) for webcam tracking spike suppression.
+ */
 function smoothHistory(history: number[]): number[] {
   if (history.length < 3) return history;
   const smoothed = [...history];
@@ -11,21 +14,14 @@ function smoothHistory(history: number[]): number[] {
 }
 
 /**
- * Classifies the current buffer window to detect a Z-Depth Push Click gesture.
- * 
- * A click is characterized by an A-shaped peak in the relative Z-depth difference
- * between the Index Knuckle (MCP, landmark 5) and the Index Tip (landmark 8):
- *   dz = Knuckle.z - Tip.z
- * 
- * Since smaller Z values are closer to the camera:
- * - Retracted/Curled finger: Tip is further back, so dz is small or negative.
- * - Pushed/Extended finger: Tip is closer to camera, so dz is positive and high.
- * 
- * The algorithm verifies:
- * 1. An A-shape peak: starts low, rises to a peak in the middle, and falls back to low.
- * 2. Peak amplitude: the push must be deep enough (> 0.05).
- * 3. Co-movement filter: the Middle finger (knuckle to tip depth) does not push forward 
- *    in tandem, ensuring it's a single finger click rather than whole-hand movements.
+ * Legacy Click classifier — detects a complete push-and-pull A-shape cycle.
+ *
+ * This is the original stateless function that analyzes the full buffer window
+ * for a completed click motion. It remains the primary way the existing
+ * DynamicGestureEngine detects "Click" events (discrete, not lifecycle).
+ *
+ * For granular insertion/withdrawal lifecycle events, use the DepthPushEngine
+ * class directly (see depthPush.ts).
  */
 export function classifyClick(buffer: FrameBuffer): DynamicGestureName | null {
   const frames = buffer.getFrames();
@@ -61,12 +57,11 @@ export function classifyClick(buffer: FrameBuffer): DynamicGestureName | null {
   if (pushDiff < 0.04 || pullDiff < 0.04) return null;
 
   // 6. Co-movement filter: Middle finger must NOT push forward in tandem with the index.
-  // We compare the index finger's push amplitude to the middle finger's push amplitude at the peak.
   const middleStartDz = (middleDzHistory[0] + middleDzHistory[1]) / 2;
   const middlePeakDz = middleDzHistory[maxIndex];
   const middlePushDiff = middlePeakDz - middleStartDz;
 
-  // Index must push forward at least 0.04 units more than the middle finger (filters out whole-hand movements)
+  // Index must push forward at least 0.04 units more than the middle finger
   if (pushDiff - middlePushDiff < 0.04) return null;
 
   return "Click";

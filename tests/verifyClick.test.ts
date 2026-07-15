@@ -24,8 +24,9 @@ function runSequence(
   let result: string | null = null;
   for (let i = 0; i < indexVals.length; i++) {
     const frame = buildClickFrame(indexVals[i], middleVals[i], timestamps[i]);
-    const gesture = engine.processFrame(frame);
-    if (gesture) result = gesture;
+    const results = engine.processFrame(frame);
+    // Take the first gesture result from the array
+    if (results.length > 0) result = results[0].gesture;
   }
   return result;
 }

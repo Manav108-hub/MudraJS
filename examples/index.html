@@ -151,6 +151,20 @@
         box-shadow: 0 0 20px rgba(6, 182, 212, 0.15);
         transform: scale(1.05);
       }
+      .gesture-badge.PincerGrip {
+        color: #d8b4fe;
+        background: rgba(216, 180, 254, 0.12);
+        border-color: rgba(216, 180, 254, 0.3);
+        box-shadow: 0 0 20px rgba(216, 180, 254, 0.15);
+        transform: scale(1.05);
+      }
+      .gesture-badge.ThreeFingerGrip {
+        color: #a5b4fc;
+        background: rgba(165, 180, 252, 0.12);
+        border-color: rgba(165, 180, 252, 0.3);
+        box-shadow: 0 0 20px rgba(165, 180, 252, 0.15);
+        transform: scale(1.05);
+      }
 
       .gesture-badge.SwipeLeft {
         color: #38bdf8;
@@ -173,10 +187,100 @@
         box-shadow: 0 0 20px rgba(16, 185, 129, 0.15);
         transform: scale(1.08);
       }
+      .gesture-badge.insertionStart {
+        color: #38bdf8;
+        background: rgba(56, 189, 248, 0.12);
+        border-color: rgba(56, 189, 248, 0.3);
+        box-shadow: 0 0 20px rgba(56, 189, 248, 0.15);
+        transform: scale(1.05);
+      }
+      .gesture-badge.insertionComplete {
+        color: #2dd4bf;
+        background: rgba(45, 212, 191, 0.12);
+        border-color: rgba(45, 212, 191, 0.3);
+        box-shadow: 0 0 20px rgba(45, 212, 191, 0.15);
+        transform: scale(1.08);
+      }
+      .gesture-badge.withdrawal {
+        color: #fbbf24;
+        background: rgba(251, 191, 36, 0.12);
+        border-color: rgba(251, 191, 36, 0.3);
+        box-shadow: 0 0 20px rgba(251, 191, 36, 0.15);
+        transform: scale(1.05);
+      }
+      .gesture-badge.withdrawalComplete {
+        color: #34d399;
+        background: rgba(52, 211, 153, 0.12);
+        border-color: rgba(52, 211, 153, 0.3);
+        box-shadow: 0 0 20px rgba(52, 211, 153, 0.15);
+        transform: scale(1.05);
+      }
+      .gesture-badge.strokeStart {
+        color: #f43f5e;
+        background: rgba(244, 63, 94, 0.12);
+        border-color: rgba(244, 63, 94, 0.3);
+        box-shadow: 0 0 20px rgba(244, 63, 94, 0.15);
+        transform: scale(1.05);
+      }
+      .gesture-badge.strokeComplete {
+        color: #ec4899;
+        background: rgba(236, 72, 153, 0.12);
+        border-color: rgba(236, 72, 153, 0.3);
+        box-shadow: 0 0 20px rgba(236, 72, 153, 0.15);
+        transform: scale(1.08);
+      }
       .gesture-badge.none {
         color: #94a3b8;
         font-weight: 500;
         font-size: 18px;
+      }
+
+      .telemetry-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 16px;
+        width: 640px;
+        max-width: 95vw;
+        margin-top: 24px;
+        box-sizing: border-box;
+      }
+      .telemetry-card {
+        background: rgba(15, 23, 42, 0.6);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        padding: 16px;
+        border-radius: 12px;
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        box-sizing: border-box;
+        text-align: left;
+      }
+      .telemetry-card h3 {
+        margin-top: 0;
+        margin-bottom: 12px;
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: #94a3b8;
+      }
+      .telemetry-val {
+        font-size: 18px;
+        font-weight: 700;
+        color: #f1f5f9;
+        font-family: ui-monospace, SFMono-Regular, monospace;
+      }
+      .depth-bar-container {
+        width: 100%;
+        height: 8px;
+        background: rgba(255, 255, 255, 0.1);
+        border-radius: 4px;
+        margin-top: 8px;
+        overflow: hidden;
+      }
+      .depth-bar {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(to right, #38bdf8, #2dd4bf);
+        transition: width 0.05s ease;
       }
 
       #debug {
@@ -229,8 +333,28 @@
       </button>
     </div>
 
-    <div id="gestureLabel" class="gesture-badge none">No hand detected</div>
-    <div id="dynamicLabel" class="gesture-badge none">No dynamic gesture</div>
+    <div style="display: flex; gap: 16px; margin-top: 24px; flex-wrap: wrap; justify-content: center; max-width: 95vw;">
+      <div id="gestureLabel" class="gesture-badge none">No hand detected</div>
+      <div id="dynamicLabel" class="gesture-badge none">No dynamic gesture</div>
+    </div>
+
+    <!-- Telemetry dashboard -->
+    <div class="telemetry-grid">
+      <div class="telemetry-card">
+        <h3>Live Grip & Tool Angle</h3>
+        <div id="telemetryGrip" class="telemetry-val">Grip: None</div>
+        <div id="telemetryAngle" class="telemetry-val" style="margin-top: 8px; font-size: 14px; color: #94a3b8;">Angle: 0.0°</div>
+      </div>
+      <div class="telemetry-card">
+        <h3>Z-Depth & Velocity</h3>
+        <div id="telemetryDepth" class="telemetry-val">Depth: 0.00</div>
+        <div class="depth-bar-container">
+          <div id="depthBar" class="depth-bar"></div>
+        </div>
+        <div id="telemetryVelocity" class="telemetry-val" style="margin-top: 8px; font-size: 14px; color: #94a3b8;">Vel: 0.00 u/s</div>
+      </div>
+    </div>
+
     <div id="status"></div>
     <div id="debug"></div>
 
@@ -293,10 +417,24 @@
         return Mudra.distance(lm[4], lm[5]) / size; // THUMB_TIP -> INDEX_MCP
       }
 
-      // --- Create SDK instance ---
+      // --- Get telemetry elements ---
+      const telemetryGrip = document.getElementById("telemetryGrip");
+      const telemetryAngle = document.getElementById("telemetryAngle");
+      const telemetryDepth = document.getElementById("telemetryDepth");
+      const depthBar = document.getElementById("depthBar");
+      const telemetryVelocity = document.getElementById("telemetryVelocity");
+
+      // --- Create SDK instance with new configs ---
       const sdk = new Mudra.GestureSDK({
         bufferWindowMs: 600, // Customize your rolling buffer window here (ms)
         cooldownMs: 350, // Customize your cooldown window here (ms)
+        depthPushConfig: {}, // Enables DepthPush lifecycle events
+        strokeConfig: {
+          requiredGrip: "PincerGrip",
+          minDistance: 0.15,
+          minSpeed: 0.4,
+          minStraightness: 0.70
+        }
       });
 
       // --- Subscribe to gesture events ---
@@ -323,6 +461,16 @@
       sdk.on("Point", (e) => {
         labelEl.textContent = "Point Detected";
         labelEl.className = "gesture-badge Point";
+      });
+
+      sdk.on("PincerGrip", (e) => {
+        labelEl.textContent = "Pincer Grip Detected";
+        labelEl.className = "gesture-badge PincerGrip";
+      });
+
+      sdk.on("ThreeFingerGrip", (e) => {
+        labelEl.textContent = "3-Finger Grip Detected";
+        labelEl.className = "gesture-badge ThreeFingerGrip";
       });
 
       sdk.on("gestureClear", () => {
@@ -358,7 +506,50 @@
             dynamicLabelEl.textContent = "No dynamic gesture";
             dynamicLabelEl.className = "gesture-badge none";
           }, 1000);
+        } else if (
+          e.gesture === "insertionStart" ||
+          e.gesture === "insertionComplete" ||
+          e.gesture === "withdrawal" ||
+          e.gesture === "withdrawalComplete"
+        ) {
+          let stateLabel = "";
+          if (e.gesture === "insertionStart") stateLabel = "Insertion Start";
+          else if (e.gesture === "insertionComplete") stateLabel = "Insertion Complete!";
+          else if (e.gesture === "withdrawal") stateLabel = "Withdrawal Start";
+          else if (e.gesture === "withdrawalComplete") stateLabel = "Withdrawal Complete!";
+
+          dynamicLabelEl.textContent = `${stateLabel} (${e.depth ? e.depth.toFixed(2) : "0.00"})`;
+          dynamicLabelEl.className = "gesture-badge " + e.gesture;
+
+          if (swipeTimeout) clearTimeout(swipeTimeout);
+          swipeTimeout = setTimeout(() => {
+            dynamicLabelEl.textContent = "No dynamic gesture";
+            dynamicLabelEl.className = "gesture-badge none";
+          }, 1500);
+        } else if (e.gesture === "strokeStart" || e.gesture === "strokeComplete") {
+          const displayLabel = e.gesture === "strokeStart" ? "Stroke Start" : "Stroke Complete!";
+          dynamicLabelEl.textContent = `${displayLabel} [${e.direction}]`;
+          dynamicLabelEl.className = "gesture-badge strokeComplete";
+
+          if (swipeTimeout) clearTimeout(swipeTimeout);
+          swipeTimeout = setTimeout(() => {
+            dynamicLabelEl.textContent = "No dynamic gesture";
+            dynamicLabelEl.className = "gesture-badge none";
+          }, 1500);
         }
+      });
+
+      // --- Wire up continuous telemetry ---
+      sdk.onFrame((f) => {
+        telemetryGrip.textContent = `Grip: ${f.gripType || "None"}`;
+        telemetryAngle.textContent = `Angle: ${f.toolAngle.toFixed(1)}°`;
+        telemetryDepth.textContent = `Depth: ${f.depth.toFixed(2)}`;
+        
+        // Map depth to percentage (0.0 to 0.15 is standard range)
+        const pct = Math.max(0, Math.min(100, (f.depth / 0.12) * 100));
+        depthBar.style.width = `${pct}%`;
+        
+        telemetryVelocity.textContent = `Vel: ${f.velocity.toFixed(2)} u/s`;
       });
 
       sdk.on("handLost", () => {
@@ -366,6 +557,13 @@
         labelEl.className = "gesture-badge none";
         dynamicLabelEl.textContent = "No dynamic gesture";
         dynamicLabelEl.className = "gesture-badge none";
+        
+        telemetryGrip.textContent = "Grip: None";
+        telemetryAngle.textContent = "Angle: 0.0°";
+        telemetryDepth.textContent = "Depth: 0.00";
+        depthBar.style.width = "0%";
+        telemetryVelocity.textContent = "Vel: 0.00 u/s";
+        
         debugEl.textContent = "";
       });
 

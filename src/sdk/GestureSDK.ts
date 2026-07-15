@@ -2,13 +2,34 @@ import {
   Landmark,
   HandFrame,
   GestureEvent,
+  DepthPushEvent,
+  StrokeEvent,
+  FrameFeatures,
   GestureSDKOptions,
   StaticGestureName,
   GestureName,
+  DynamicGestureName,
+  LANDMARK,
 } from "../types";
-import { classifyStaticGesture } from "../gestures/static";
+import { classifyStaticGesture, extractFeatureVector } from "../gestures/static";
+import { StaticGestureTemplate } from "../gestures/static/templates";
 import { DynamicGestureEngine } from "../gestures/dynamic";
 import { EventEmitter } from "./EventEmitter";
+import { angleBetweenVectors, subtract, Vec3 } from "../utils/vectorMath";
+
+/** DepthPush lifecycle event names — these carry a depth field. */
+const DEPTH_PUSH_EVENTS = new Set<DynamicGestureName>([
+  "insertionStart",
+  "insertionComplete",
+  "withdrawal",
+  "withdrawalComplete",
+]);
+
+/** Stroke event names — these carry trajectory data. */
+const STROKE_EVENTS = new Set<DynamicGestureName>([
+  "strokeStart",
+  "strokeComplete",
+]);
 
 /**
  * GestureSDK — the public API of the gesture recognition library.
@@ -23,6 +44,11 @@ import { EventEmitter } from "./EventEmitter";
  * sdk.on('Fist',     (e) => hideMenu());
  * sdk.on('SwipeLeft', (e) => prevSlide());
  *
+ * // DepthPush lifecycle (requires explicit config)
+ * const sdk2 = new GestureSDK({ depthPushConfig: { pushThreshold: 0.06 } });
+ * sdk2.on('insertionStart', (e) => console.log('pushing at depth', e.depth));
+ * sdk2.on('insertionComplete', (e) => console.log('inserted!'));
+ *
  * // Feed frames from MediaPipe (or use MediaPipeSource for convenience)
  * sdk.processFrame(landmarks, Date.now());
  * ```
@@ -33,6 +59,7 @@ import { EventEmitter } from "./EventEmitter";
  */
 export class GestureSDK extends EventEmitter {
   private dynamicEngine: DynamicGestureEngine;
+  private customTemplates?: StaticGestureTemplate[];
 
   // Static gesture debouncing
   private staticDebounceMs: number;
@@ -47,16 +74,27 @@ export class GestureSDK extends EventEmitter {
   private consecutivePresent: number = 0;
   private consecutiveAbsent: number = 0;
 
+  // onFrame feature stream
+  private frameCallbacks: Set<(features: FrameFeatures) => void> = new Set();
+  private referenceVector: Vec3;
+  private prevWrist: Vec3 | null = null;
+  private prevTimestamp: number = 0;
+
   constructor(options: GestureSDKOptions = {}) {
     super();
     this.staticDebounceMs = options.staticDebounceMs ?? 300;
     this.minConfidence = options.minConfidence ?? 0.5;
     this.handFoundThreshold = options.handFoundHysteresis ?? 3;
     this.handLostThreshold = options.handLostHysteresis ?? 5;
+    this.customTemplates = options.customTemplates as StaticGestureTemplate[] | undefined;
+    this.referenceVector = options.referenceVector ?? { x: 0, y: -1, z: 0 };
 
     this.dynamicEngine = new DynamicGestureEngine(
       options.bufferWindowMs ?? 600,
       options.cooldownMs ?? 700,
+      options.depthPushConfig,
+      options.strokeConfig,
+      this.customTemplates,
     );
   }
 
@@ -95,7 +133,7 @@ export class GestureSDK extends EventEmitter {
     if (!this.handPresent) return;
 
     // --- Static gesture classification ---
-    const staticGesture = classifyStaticGesture(landmarks);
+    const staticGesture = classifyStaticGesture(landmarks, this.customTemplates);
     if (staticGesture) {
       const isNewGesture = staticGesture !== this.lastStaticGesture;
       const debounceElapsed = timestamp - this.lastStaticFiredAt >= this.staticDebounceMs;
@@ -124,17 +162,61 @@ export class GestureSDK extends EventEmitter {
 
     // --- Dynamic gesture classification ---
     const frame: HandFrame = { landmarks, timestamp, handedness };
-    const dynamicGesture = this.dynamicEngine.processFrame(frame);
-    if (dynamicGesture) {
-      const event: GestureEvent = {
-        gesture: dynamicGesture as GestureName,
-        timestamp,
-        landmarks,
-        handedness,
-      };
-      this.emit(dynamicGesture, event);
-      this.emit("gesture", event);
+    const dynamicResults = this.dynamicEngine.processFrame(frame);
+
+    for (const result of dynamicResults) {
+      if (DEPTH_PUSH_EVENTS.has(result.gesture)) {
+        // DepthPush lifecycle events carry depth data
+        const event: DepthPushEvent = {
+          gesture: result.gesture,
+          timestamp,
+          landmarks,
+          handedness,
+          depth: result.depth ?? 0,
+        };
+        this.emit(result.gesture, event as any);
+        this.emit("gesture", event);
+      } else if (STROKE_EVENTS.has(result.gesture)) {
+        // Stroke events carry trajectory data
+        const event: StrokeEvent = {
+          gesture: result.gesture,
+          timestamp,
+          landmarks,
+          handedness,
+          direction: result.direction ?? "right",
+          straightness: result.straightness ?? 0,
+          speed: result.speed ?? 0,
+        };
+        this.emit(result.gesture, event as any);
+        this.emit("gesture", event);
+      } else {
+        // Standard discrete events (Swipe, Click)
+        const event: GestureEvent = {
+          gesture: result.gesture as GestureName,
+          timestamp,
+          landmarks,
+          handedness,
+        };
+        this.emit(result.gesture, event as any);
+        this.emit("gesture", event);
+      }
     }
+
+    // --- onFrame feature stream ---
+    if (this.frameCallbacks.size > 0) {
+      const features = this.computeFrameFeatures(
+        landmarks,
+        timestamp,
+        handedness ?? "Right",
+      );
+      for (const cb of this.frameCallbacks) {
+        cb(features);
+      }
+    }
+
+    // Track wrist for velocity computation
+    this.prevWrist = landmarks[LANDMARK.WRIST];
+    this.prevTimestamp = timestamp;
   }
 
   /**
@@ -147,6 +229,22 @@ export class GestureSDK extends EventEmitter {
     this.handleHandAbsent();
   }
 
+  /**
+   * Register a per-frame callback. Called once per processFrame() with
+   * continuous feature data (gripType, toolAngle, depth, velocity, etc.).
+   *
+   * Unlike discrete gesture events, this fires EVERY frame — use it for
+   * rendering, haptics, or any consumer needing real-time hand state.
+   */
+  onFrame(callback: (features: FrameFeatures) => void): void {
+    this.frameCallbacks.add(callback);
+  }
+
+  /** Unregister a per-frame callback. */
+  offFrame(callback: (features: FrameFeatures) => void): void {
+    this.frameCallbacks.delete(callback);
+  }
+
   /** Reset all internal state. Useful when switching scenes or users. */
   reset(): void {
     this.dynamicEngine.reset();
@@ -155,6 +253,8 @@ export class GestureSDK extends EventEmitter {
     this.handPresent = false;
     this.consecutivePresent = 0;
     this.consecutiveAbsent = 0;
+    this.prevWrist = null;
+    this.prevTimestamp = 0;
   }
 
   // --- Private helpers ---
@@ -179,5 +279,55 @@ export class GestureSDK extends EventEmitter {
       this.dynamicEngine.reset(); // stale trajectory data shouldn't carry over
       this.emit("handLost");
     }
+  }
+
+  /**
+   * Compute per-frame features for the onFrame callback.
+   * This runs AFTER static + dynamic classification, so it can reuse
+   * the latest static gesture result without redundant computation.
+   */
+  private computeFrameFeatures(
+    landmarks: Landmark[],
+    timestamp: number,
+    handedness: "Left" | "Right",
+  ): FrameFeatures {
+    // 1. Grip type — reuse the last static classification result
+    const gripType = this.lastStaticGesture;
+
+    // 2. Tool angle — angle between wrist→middle-tip axis and reference vector
+    const wrist = landmarks[LANDMARK.WRIST];
+    const middleTip = landmarks[LANDMARK.MIDDLE_TIP];
+    const toolAxis = subtract(middleTip, wrist);
+    const toolAngle = angleBetweenVectors(toolAxis, this.referenceVector);
+
+    // 3. Depth — relative Z of index finger (knuckle.z - tip.z)
+    const depth =
+      landmarks[LANDMARK.INDEX_MCP].z - landmarks[LANDMARK.INDEX_TIP].z;
+
+    // 4. Velocity — wrist displacement / time delta (normalized units/sec)
+    let velocity = 0;
+    if (this.prevWrist !== null) {
+      const dt = (timestamp - this.prevTimestamp) / 1000; // seconds
+      if (dt > 0) {
+        const dx = wrist.x - this.prevWrist.x;
+        const dy = wrist.y - this.prevWrist.y;
+        const dz = wrist.z - this.prevWrist.z;
+        const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        velocity = dist / dt;
+      }
+    }
+
+    // 5. Feature vector — 5D from the static classifier
+    const featureVector = extractFeatureVector(landmarks);
+
+    return {
+      gripType,
+      toolAngle,
+      depth,
+      velocity,
+      handedness,
+      featureVector,
+      timestamp,
+    };
   }
 }

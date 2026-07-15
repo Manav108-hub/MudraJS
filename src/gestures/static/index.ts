@@ -1,6 +1,6 @@
 import { Landmark, StaticGestureName, LANDMARK } from "../../types";
 import { distance, angleAt, palmSize } from "../../utils/geometry";
-import { GESTURE_TEMPLATES } from "./templates";
+import { GESTURE_TEMPLATES, StaticGestureTemplate } from "./templates";
 
 /**
  * Extracts a 5-dimensional feature vector from hand landmarks:
@@ -37,15 +37,27 @@ export function extractFeatureVector(landmarks: Landmark[]): number[] {
 
 /**
  * Classifies a single hand frame into a static gesture using Euclidean distance
- * template matching against GESTURE_TEMPLATES.
+ * template matching against built-in GESTURE_TEMPLATES plus any custom templates.
+ *
+ * @param landmarks  21-point hand landmarks
+ * @param customTemplates  Optional additional templates to match against (merged with built-ins).
+ *   This allows consumers to inject domain-specific grip definitions without forking the SDK.
  */
-export function classifyStaticGesture(landmarks: Landmark[]): StaticGestureName | null {
+export function classifyStaticGesture(
+  landmarks: Landmark[],
+  customTemplates?: StaticGestureTemplate[],
+): StaticGestureName | null {
   const liveVector = extractFeatureVector(landmarks);
+
+  // Merge built-in and custom templates
+  const allTemplates = customTemplates
+    ? [...GESTURE_TEMPLATES, ...customTemplates]
+    : GESTURE_TEMPLATES;
 
   let bestMatch: StaticGestureName | null = null;
   let minDistance = Infinity;
 
-  for (const template of GESTURE_TEMPLATES) {
+  for (const template of allTemplates) {
     let sumSq = 0;
     for (let i = 0; i < liveVector.length; i++) {
       sumSq += Math.pow(liveVector[i] - template.vector[i], 2);

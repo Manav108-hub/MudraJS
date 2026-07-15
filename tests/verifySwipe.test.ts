@@ -11,8 +11,9 @@ function buildFrame(wristX: number, timestamp: number): HandFrame {
 function runSequence(engine: DynamicGestureEngine, xs: number[], timestamps: number[]) {
   let result: string | null = null;
   for (let i = 0; i < xs.length; i++) {
-    const gesture = engine.processFrame(buildFrame(xs[i], timestamps[i]));
-    if (gesture) result = gesture;
+    const results = engine.processFrame(buildFrame(xs[i], timestamps[i]));
+    // Take the first gesture result from the array (Swipe/Click)
+    if (results.length > 0) result = results[0].gesture;
   }
   return result;
 }
@@ -34,9 +35,6 @@ const slowReposition = runSequence(
 console.log("Slow reposition (same distance):", slowReposition, "(expect null)");
 
 // --- Scenario 3: Oscillating motion, same final net distance, but never a straight path ---
-// Each step is small enough that no early sub-window independently qualifies as a swipe
-// (this is what makes it a fair test of the straightness check specifically, rather than
-// accidentally testing "does a real swipe hide inside a longer sequence" instead).
 const jittery = runSequence(
   new DynamicGestureEngine(),
   [0.40, 0.50, 0.30, 0.55, 0.25, 0.66],

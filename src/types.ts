@@ -45,14 +45,45 @@ export const LANDMARK = {
   PINKY_TIP: 20,
 } as const;
 
-/** Static gesture names recognized in V1. */
-export type StaticGestureName = "OpenPalm" | "Fist" | "Peace Sign" | "Shoot" | "Point";
+/** Static gesture names recognized by the SDK. */
+export type StaticGestureName = "OpenPalm" | "Fist" | "Peace Sign" | "Shoot" | "Point" | "PincerGrip" | "ThreeFingerGrip";
 
-/** Dynamic gesture names recognized in V1. */
-export type DynamicGestureName = "SwipeLeft" | "SwipeRight" | "Click";
+/** Dynamic gesture names recognized by the SDK. */
+export type DynamicGestureName =
+  | "SwipeLeft"
+  | "SwipeRight"
+  | "Click"
+  | "insertionStart"
+  | "insertionComplete"
+  | "withdrawal"
+  | "withdrawalComplete"
+  | "strokeStart"
+  | "strokeComplete";
 
 /** Any gesture the SDK can emit. */
 export type GestureName = StaticGestureName | DynamicGestureName;
+
+/**
+ * Per-frame feature data emitted by the onFrame callback.
+ * Provides continuous hand state information for consumers that need
+ * every-frame data (e.g. tool angle for rendering, depth for haptics).
+ */
+export interface FrameFeatures {
+  /** Current static grip classification, or null if none matches. */
+  gripType: StaticGestureName | null;
+  /** Angle (degrees) between the tool axis (wrist→middle tip) and the caller-supplied reference vector. */
+  toolAngle: number;
+  /** Current relative Z-depth value (knuckle.z - tip.z for the tracking finger, default index). */
+  depth: number;
+  /** Instantaneous wrist speed (normalized units/sec, computed from last 2 frames). */
+  velocity: number;
+  /** Which hand. */
+  handedness: "Left" | "Right";
+  /** Raw 5D feature vector for advanced consumers. */
+  featureVector: number[];
+  /** Frame timestamp (ms). */
+  timestamp: number;
+}
 
 /** Payload delivered to every gesture callback. */
 export interface GestureEvent {
@@ -62,6 +93,59 @@ export interface GestureEvent {
   handedness?: "Left" | "Right";
 }
 
+/** Extended event payload for DepthPush lifecycle events, includes current depth. */
+export interface DepthPushEvent extends GestureEvent {
+  /** Current relative Z-depth value (knuckle.z - tip.z) at the moment the event fired. */
+  depth: number;
+}
+
+/**
+ * Configuration for the DepthPush engine.
+ * All fields are optional — sensible defaults are used for standard "Click" detection.
+ */
+export interface DepthPushConfig {
+  /** Landmark index for the tracking finger's knuckle (MCP). Default: 5 (INDEX_MCP) */
+  knuckleLandmark?: number;
+  /** Landmark index for the tracking finger's tip. Default: 8 (INDEX_TIP) */
+  tipLandmark?: number;
+  /** Landmark index for the reference finger's knuckle. Default: 9 (MIDDLE_MCP) */
+  refKnuckleLandmark?: number;
+  /** Landmark index for the reference finger's tip. Default: 12 (MIDDLE_TIP) */
+  refTipLandmark?: number;
+  /** Minimum push amplitude (dz rise from baseline) to trigger insertionComplete. Default: 0.04 */
+  pushThreshold?: number;
+  /** Minimum pull amplitude (dz fall from peak) to trigger withdrawalComplete. Default: 0.04 */
+  pullThreshold?: number;
+  /** Minimum difference between tracking and reference finger push to pass co-movement filter. Default: 0.04 */
+  coMovementDelta?: number;
+}
+
+/**
+ * Configuration for the Stroke (gated swipe) engine.
+ * A Stroke is lateral hand motion that only fires when a specified static grip
+ * is active throughout the entire motion window.
+ */
+export interface StrokeConfig {
+  /** Which static grip must be active throughout the motion window. */
+  requiredGrip: StaticGestureName;
+  /** Minimum net distance (normalized units). Default: 0.15 (lower than swipe — incisions are shorter) */
+  minDistance?: number;
+  /** Minimum speed (normalized units/sec). Default: 0.4 (slower than swipe — incisions are controlled) */
+  minSpeed?: number;
+  /** Minimum straightness (0-1). Default: 0.70 */
+  minStraightness?: number;
+}
+
+/** Extended event payload for Stroke events, includes trajectory data. */
+export interface StrokeEvent extends GestureEvent {
+  /** Direction of the stroke motion. */
+  direction: "left" | "right" | "up" | "down";
+  /** Straightness of the stroke path (0-1, where 1 is perfectly straight). */
+  straightness: number;
+  /** Speed of the stroke (normalized units per second). */
+  speed: number;
+}
+
 /** All events the SDK can emit, mapped to their callback signatures. */
 export interface SDKEventMap {
   OpenPalm: (event: GestureEvent) => void;
@@ -69,9 +153,23 @@ export interface SDKEventMap {
   "Peace Sign": (event: GestureEvent) => void;
   Shoot: (event: GestureEvent) => void;
   Point: (event: GestureEvent) => void;
+  PincerGrip: (event: GestureEvent) => void;
+  ThreeFingerGrip: (event: GestureEvent) => void;
   SwipeLeft: (event: GestureEvent) => void;
   SwipeRight: (event: GestureEvent) => void;
   Click: (event: GestureEvent) => void;
+  /** DepthPush lifecycle: push motion begins. */
+  insertionStart: (event: DepthPushEvent) => void;
+  /** DepthPush lifecycle: push crossed the configured threshold. */
+  insertionComplete: (event: DepthPushEvent) => void;
+  /** DepthPush lifecycle: pull-back motion begins. */
+  withdrawal: (event: DepthPushEvent) => void;
+  /** DepthPush lifecycle: pull-back completed, cycle reset. */
+  withdrawalComplete: (event: DepthPushEvent) => void;
+  /** Stroke lifecycle: gated lateral motion detected, stroke in progress. */
+  strokeStart: (event: StrokeEvent) => void;
+  /** Stroke lifecycle: gated lateral motion completed. */
+  strokeComplete: (event: StrokeEvent) => void;
   /** Fires for ANY recognized gesture. */
   gesture: (event: GestureEvent) => void;
   /** Fires when a recognized static gesture is no longer detected (hand returned to neutral). */
@@ -96,4 +194,15 @@ export interface GestureSDKOptions {
   handFoundHysteresis?: number;
   /** Consecutive frames a hand must be absent before emitting handLost. Default 5. */
   handLostHysteresis?: number;
+  /** Configuration for the DepthPush engine. Enables fine-grained insertion/withdrawal events. */
+  depthPushConfig?: DepthPushConfig;
+  /** Configuration for the Stroke (gated swipe) engine. Enables grip-gated lateral motion events. */
+  strokeConfig?: StrokeConfig;
+  /** Additional static gesture templates to match against (merged with built-ins).
+   *  Allows consumers to inject domain-specific grip definitions without forking the SDK. */
+  customTemplates?: Array<{ name: string; vector: number[]; threshold: number }>;
+  /** Reference vector for toolAngle computation in onFrame.
+   *  The tool axis (wrist→middle fingertip) is compared against this vector.
+   *  Default: { x: 0, y: -1, z: 0 } (straight up). */
+  referenceVector?: { x: number; y: number; z: number };
 }

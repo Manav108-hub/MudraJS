@@ -50,5 +50,21 @@ export const GESTURE_TEMPLATES: StaticGestureTemplate[] = [
     // Single extended index finger, other fingers curled, thumb curled
     vector: [0.98, 0.16, 0.15, 0.18, 0.20],
     threshold: 0.20
+  },
+  {
+    name: "PincerGrip",
+    // Thumb + Index pinched closed (both partially bent toward each other),
+    // Middle/Ring/Pinky curled. Represents a syringe or scalpel hold.
+    // Index partially bent (~90-100° → ~0.50), Thumb in pinch position (moderate ratio ~0.30)
+    vector: [0.50, 0.20, 0.20, 0.20, 0.30],
+    threshold: 0.25
+  },
+  {
+    name: "ThreeFingerGrip",
+    // Thumb + Index + Middle pinched (all three partially bent),
+    // Ring/Pinky curled. Represents a forceps/tweezers hold.
+    // Index & Middle partially bent (~90-100° → ~0.50), Thumb in pinch position (~0.35)
+    vector: [0.50, 0.50, 0.20, 0.20, 0.35],
+    threshold: 0.25
   }
 ];

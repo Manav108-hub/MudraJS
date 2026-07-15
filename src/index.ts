@@ -11,6 +11,11 @@ export type {
   DynamicGestureName,
   GestureName,
   GestureEvent,
+  DepthPushEvent,
+  DepthPushConfig,
+  StrokeConfig,
+  StrokeEvent,
+  FrameFeatures,
   GestureSDKOptions,
   SDKEventMap,
 } from "./types";
@@ -21,6 +26,8 @@ export { classifyStaticGesture, isOpenPalm, isFist, extractFeatureVector } from 
 export type { StaticGestureTemplate } from "./gestures/static/templates";
 export { DynamicGestureEngine } from "./gestures/dynamic/index";
 export { FrameBuffer, computeTrajectory } from "./gestures/dynamic/index";
+export { DepthPushEngine } from "./gestures/dynamic/index";
+export type { DepthPushEngineEvent } from "./gestures/dynamic/index";
 export type { Trajectory, Direction } from "./gestures/dynamic/trajectory";
 
 // --- Utilities (for advanced users extending the SDK) ---
