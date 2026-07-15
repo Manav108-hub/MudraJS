@@ -83,6 +83,30 @@ export interface FrameFeatures {
   featureVector: number[];
   /** Frame timestamp (ms). */
   timestamp: number;
+  /** Two-hand coordination data (only populated when twoHanded: true and both hands visible). */
+  coordination?: HandCoordination;
+}
+
+/** Two-hand frame: one frame containing landmarks for left and/or right hand. */
+export interface TwoHandFrame {
+  /** Left hand data, or null if not detected this frame. */
+  left: { landmarks: Landmark[]; confidence?: number } | null;
+  /** Right hand data, or null if not detected this frame. */
+  right: { landmarks: Landmark[]; confidence?: number } | null;
+  /** Frame timestamp in ms. */
+  timestamp: number;
+}
+
+/**
+ * Coordination data between two hands.
+ * Exposed via FrameFeatures.coordination when both hands are visible.
+ * The lab app decides what constitutes "good stabilization" — the SDK just provides the data.
+ */
+export interface HandCoordination {
+  /** Is the non-tool hand currently stationary (velocity below a threshold)? */
+  stabilizingHandSteady: boolean;
+  /** Euclidean distance between the two hands' wrists (normalized units). */
+  interHandDistance: number;
 }
 
 /** Payload delivered to every gesture callback. */
@@ -205,4 +229,6 @@ export interface GestureSDKOptions {
    *  The tool axis (wrist→middle fingertip) is compared against this vector.
    *  Default: { x: 0, y: -1, z: 0 } (straight up). */
   referenceVector?: { x: number; y: number; z: number };
+  /** Enable two-hand mode. When true, use processTwoHandFrame() for dual pipelines. Default false. */
+  twoHanded?: boolean;
 }

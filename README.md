@@ -2,7 +2,7 @@
 
 A JavaScript/TypeScript library that turns [MediaPipe Hands](https://google.github.io/mediapipe/solutions/hands.html) landmarks into named gesture events for WebVR/XR and 3D applications.
 
-**MudraJS is not a hand tracker** — MediaPipe does that. This library is the recognition + event layer on top: feed it 21-point hand landmarks, get back `"OpenPalm"`, `"Fist"`, `"Peace Sign"`, `"Shoot"`, `"Click"`, `"SwipeLeft"`, `"SwipeRight"` events you can subscribe to like DOM events.
+**MudraJS is not a hand tracker** — MediaPipe does that. This library is the recognition + event layer on top: feed it 21-point hand landmarks, get back named gesture events you can subscribe to like DOM events.
 
 ## Install
 
@@ -27,7 +27,7 @@ const sdk = new GestureSDK({
 sdk.on('OpenPalm',    (e) => showMenu());
 sdk.on('Fist',        (e) => hideMenu());
 sdk.on('Peace Sign',  (e) => console.log("Peace!"));
-sdk.on('Shoot',       (e) => fireWeapon());
+sdk.on('PincerGrip',  (e) => equipSyringe());
 sdk.on('Click',       (e) => selectObject());
 sdk.on('SwipeLeft',   (e) => prevSlide());
 sdk.on('SwipeRight',  (e) => nextSlide());
@@ -41,18 +41,43 @@ await source.start();
 
 That's it. The SDK handles debouncing, hand presence tracking, and all the internal state.
 
-## Supported Gestures (V1)
+## Supported Gestures
 
-| Gesture | Type | What it detects |
-|---------|------|-----------------|
-| `OpenPalm` | Static | All 5 fingers extended |
-| `Fist` | Static | All 5 fingers curled |
-| `Peace Sign` | Static | Index & Middle extended, Ring & Pinky curled, Thumb tucked |
-| `Shoot` | Static | Single-finger or double-finger gun shape (Thumb extended up) |
-| `Point` | Static | Single extended index finger, other fingers curled, thumb curled/tucked |
-| `Click` | Dynamic | 3D relative Z-depth push-and-pull tapping motion (Air Tap) |
-| `SwipeLeft` | Dynamic | Fast horizontal leftward hand motion |
-| `SwipeRight` | Dynamic | Fast horizontal rightward hand motion |
+### Static Gestures (single-frame pose recognition)
+
+| Gesture | What it detects |
+|---------|-----------------|
+| `OpenPalm` | All 5 fingers extended |
+| `Fist` | All 5 fingers curled |
+| `Peace Sign` | Index & Middle extended, Ring & Pinky curled, Thumb tucked |
+| `Shoot` | Single/double-finger gun shape (Thumb extended up) |
+| `Point` | Single extended index, other fingers curled |
+| `PincerGrip` | Thumb + index pinched, middle/ring/pinky curled (syringe hold) |
+| `ThreeFingerGrip` | Thumb + index + middle pinched, ring/pinky curled |
+
+### Dynamic Gestures (multi-frame motion recognition)
+
+| Gesture | What it detects |
+|---------|-----------------|
+| `Click` | Z-depth push-and-pull tapping motion (Air Tap) |
+| `SwipeLeft` | Fast horizontal leftward hand motion |
+| `SwipeRight` | Fast horizontal rightward hand motion |
+| `insertionStart` | DepthPush: finger begins pushing forward (IDLE → PUSHING) |
+| `insertionComplete` | DepthPush: push crosses threshold (PUSHING → INSERTED) |
+| `withdrawal` | DepthPush: finger begins pulling back (INSERTED → WITHDRAWING) |
+| `withdrawalComplete` | DepthPush: pull crosses threshold (WITHDRAWING → IDLE) |
+| `strokeStart` | Stroke: grip-gated lateral motion begins |
+| `strokeComplete` | Stroke: grip-gated lateral motion completed |
+
+### Continuous Data (per-frame stream)
+
+| Feature | Description |
+|---------|-------------|
+| `gripType` | Currently detected static grip (or null) |
+| `toolAngle` | Angle between tool axis and reference vector (degrees) |
+| `depth` | Relative Z-depth of index finger |
+| `velocity` | Instantaneous wrist speed (units/sec) |
+| `coordination` | Two-hand data: inter-hand distance, stabilizing hand steadiness |
 
 ## How It Works
 
@@ -62,14 +87,70 @@ Camera → MediaPipe Hands → 21 landmarks → MudraJS → Named events
                                    Your app subscribes here
 ```
 
-- **Static gestures** are classified per-frame using 5D angle-vector template matching (orientation-independent — works with hand upright, sideways, or tilted)
-- **Dynamic gestures** use a rolling frame buffer with trajectory analysis (displacement, speed, straightness ratio) to distinguish swipes, and relative Z-depth filters to capture Air Clicks
-- **Debouncing + cooldowns** prevent the same gesture from firing repeatedly
+- **Static gestures** use 5D angle-vector template matching (orientation-independent)
+- **Dynamic gestures** use a rolling frame buffer with trajectory analysis
+- **DepthPush** uses a 4-state lifecycle engine (IDLE → PUSHING → INSERTED → WITHDRAWING)
+- **Stroke** gates lateral motion behind a required grip (e.g. PincerGrip)
+- **onFrame** emits continuous per-frame features for rendering/haptics
+- **Two-hand** mode runs independent pipelines per hand with coordination data
+
+## Two-Hand Mode
+
+```javascript
+const sdk = new GestureSDK({ twoHanded: true });
+
+// Events include handedness
+sdk.on('OpenPalm', (e) => {
+  console.log(`Palm on ${e.handedness} hand`);
+});
+
+// Continuous features include coordination
+sdk.onFrame((f) => {
+  if (f.coordination) {
+    console.log(`Hands ${f.coordination.interHandDistance} apart`);
+    console.log(`Stabilizing hand steady: ${f.coordination.stabilizingHandSteady}`);
+  }
+});
+
+// Feed two-hand frames
+sdk.processTwoHandFrame({
+  left: { landmarks: leftHandLm },
+  right: { landmarks: rightHandLm },
+  timestamp: Date.now(),
+});
+```
+
+## Virtual Lab Integration
+
+MudraJS powers tool-based gesture interactions (syringe injection, scalpel incision) without being coupled to any 3D framework:
+
+```javascript
+const sdk = new GestureSDK({
+  depthPushConfig: {},  // Enable lifecycle events
+  strokeConfig: { requiredGrip: 'PincerGrip' },
+  twoHanded: true,
+});
+
+// Injection workflow
+sdk.on('PincerGrip', () => equipSyringe());
+sdk.on('insertionStart', (e) => startInjectionAnim());
+sdk.on('insertionComplete', (e) => completeInjection(e.depth));
+sdk.on('withdrawalComplete', () => removeSyringe());
+
+// Incision workflow
+sdk.on('strokeComplete', (e) => cutAlongPath(e.direction, e.speed));
+
+// Real-time tool rendering
+sdk.onFrame((f) => {
+  updateToolAngle(f.toolAngle);
+  updateDepthGauge(f.depth);
+});
+```
 
 ## API
 
 See **[API_DOCS.md](API_DOCS.md)** for the full reference, including:
-- `GestureSDK` — constructor options, `.on()/.off()`, events
+- `GestureSDK` — constructor options, `.on()/.off()`, `.onFrame()`, `.processTwoHandFrame()`
 - `MediaPipeSource` — camera + MediaPipe wiring
 - Low-level classifier access
 - Advanced configuration
@@ -81,7 +162,7 @@ See **[API_DOCS.md](API_DOCS.md)** for the full reference, including:
 npx serve .
 
 # Then open:
-# http://localhost:3000/examples/index.html     — Camera + gesture detection demo
+# http://localhost:3000/examples/index.html     — Camera + gesture + telemetry demo
 # http://localhost:3000/examples/aframe-demo.html — A-Frame 3D scene with gesture controls
 ```
 
@@ -94,7 +175,7 @@ npm run serve-https
 
 ```bash
 npm run build     # TypeScript compile + bundle
-npm run verify    # Run all tests (static, dynamic, SDK integration)
+npm run verify    # Run all tests (89 tests across 8 suites)
 ```
 
 ## Project Structure
@@ -102,13 +183,17 @@ npm run verify    # Run all tests (static, dynamic, SDK integration)
 ```
 src/
 ├── sdk/
-│   ├── GestureSDK.ts          # Main SDK class (event API)
+│   ├── GestureSDK.ts          # Main SDK class (event API, two-hand mode)
+│   ├── HandPipeline.ts        # Per-hand processing pipeline (internal)
 │   ├── MediaPipeSource.ts     # MediaPipe + camera helper
 │   └── EventEmitter.ts        # Typed event emitter
 ├── gestures/
-│   ├── static/                # OpenPalm, Fist, Peace Sign, Shoot classifiers
-│   └── dynamic/               # Swipe, Click detection, frame buffer, trajectory
-├── utils/                     # Geometry, finger state detection
+│   ├── static/                # OpenPalm, Fist, Peace, Shoot, Point, PincerGrip, ThreeFingerGrip
+│   └── dynamic/               # Swipe, Click, DepthPush, Stroke, frame buffer, trajectory
+├── utils/
+│   ├── geometry.ts            # Distance, angle, palm size
+│   ├── fingerState.ts         # Finger extension/curl detection
+│   └── vectorMath.ts          # 3D vector math (angle, subtract, distance)
 └── types.ts                   # All TypeScript types
 ```
 

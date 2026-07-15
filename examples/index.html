@@ -335,6 +335,7 @@
 
     <div style="display: flex; gap: 16px; margin-top: 24px; flex-wrap: wrap; justify-content: center; max-width: 95vw;">
       <div id="gestureLabel" class="gesture-badge none">No hand detected</div>
+      <div id="gestureLabelLeft" class="gesture-badge none" style="display:none">Left: —</div>
       <div id="dynamicLabel" class="gesture-badge none">No dynamic gesture</div>
     </div>
 
@@ -352,6 +353,10 @@
           <div id="depthBar" class="depth-bar"></div>
         </div>
         <div id="telemetryVelocity" class="telemetry-val" style="margin-top: 8px; font-size: 14px; color: #94a3b8;">Vel: 0.00 u/s</div>
+      </div>
+      <div class="telemetry-card" id="coordCard" style="grid-column: span 2; display: none;">
+        <h3>Two-Hand Coordination</h3>
+        <div id="telemetryCoord" class="telemetry-val">Waiting for both hands…</div>
       </div>
     </div>
 
@@ -426,52 +431,42 @@
 
       // --- Create SDK instance with new configs ---
       const sdk = new Mudra.GestureSDK({
-        bufferWindowMs: 600, // Customize your rolling buffer window here (ms)
-        cooldownMs: 350, // Customize your cooldown window here (ms)
-        depthPushConfig: {}, // Enables DepthPush lifecycle events
+        bufferWindowMs: 600,
+        cooldownMs: 350,
+        depthPushConfig: {},
         strokeConfig: {
           requiredGrip: "PincerGrip",
           minDistance: 0.15,
           minSpeed: 0.4,
           minStraightness: 0.70
-        }
+        },
+        twoHanded: true,  // Enable two-hand support
       });
+
+      const gestureLabelLeft = document.getElementById("gestureLabelLeft");
+      const coordCard = document.getElementById("coordCard");
+      const telemetryCoord = document.getElementById("telemetryCoord");
 
       // --- Subscribe to gesture events ---
-      sdk.on("OpenPalm", (e) => {
-        labelEl.textContent = "Open Palm Detected";
-        labelEl.className = "gesture-badge OpenPalm";
-      });
+      // Helper to update the correct badge for left or right hand
+      function updateStaticBadge(e, label, cssClass) {
+        if (e.handedness === "Left") {
+          gestureLabelLeft.style.display = "";
+          gestureLabelLeft.textContent = `Left: ${label}`;
+          gestureLabelLeft.className = "gesture-badge " + cssClass;
+        } else {
+          labelEl.textContent = label;
+          labelEl.className = "gesture-badge " + cssClass;
+        }
+      }
 
-      sdk.on("Fist", (e) => {
-        labelEl.textContent = "Fist Detected";
-        labelEl.className = "gesture-badge Fist";
-      });
-
-      sdk.on("Peace Sign", (e) => {
-        labelEl.textContent = "Peace Sign Detected";
-        labelEl.className = "gesture-badge PeaceSign";
-      });
-
-      sdk.on("Shoot", (e) => {
-        labelEl.textContent = "Shoot Gesture Detected";
-        labelEl.className = "gesture-badge Shoot";
-      });
-
-      sdk.on("Point", (e) => {
-        labelEl.textContent = "Point Detected";
-        labelEl.className = "gesture-badge Point";
-      });
-
-      sdk.on("PincerGrip", (e) => {
-        labelEl.textContent = "Pincer Grip Detected";
-        labelEl.className = "gesture-badge PincerGrip";
-      });
-
-      sdk.on("ThreeFingerGrip", (e) => {
-        labelEl.textContent = "3-Finger Grip Detected";
-        labelEl.className = "gesture-badge ThreeFingerGrip";
-      });
+      sdk.on("OpenPalm", (e) => updateStaticBadge(e, "Open Palm", "OpenPalm"));
+      sdk.on("Fist", (e) => updateStaticBadge(e, "Fist", "Fist"));
+      sdk.on("Peace Sign", (e) => updateStaticBadge(e, "Peace Sign", "PeaceSign"));
+      sdk.on("Shoot", (e) => updateStaticBadge(e, "Shoot", "Shoot"));
+      sdk.on("Point", (e) => updateStaticBadge(e, "Point", "Point"));
+      sdk.on("PincerGrip", (e) => updateStaticBadge(e, "Pincer Grip", "PincerGrip"));
+      sdk.on("ThreeFingerGrip", (e) => updateStaticBadge(e, "3-Finger Grip", "ThreeFingerGrip"));
 
       sdk.on("gestureClear", () => {
         labelEl.textContent = "No static gesture";
@@ -539,22 +534,33 @@
         }
       });
 
-      // --- Wire up continuous telemetry ---
+      // --- Wire up continuous telemetry (shows Right hand data by default) ---
       sdk.onFrame((f) => {
-        telemetryGrip.textContent = `Grip: ${f.gripType || "None"}`;
-        telemetryAngle.textContent = `Angle: ${f.toolAngle.toFixed(1)}°`;
-        telemetryDepth.textContent = `Depth: ${f.depth.toFixed(2)}`;
-        
-        // Map depth to percentage (0.0 to 0.15 is standard range)
-        const pct = Math.max(0, Math.min(100, (f.depth / 0.12) * 100));
-        depthBar.style.width = `${pct}%`;
-        
-        telemetryVelocity.textContent = `Vel: ${f.velocity.toFixed(2)} u/s`;
+        // Show Right hand data in main telemetry
+        if (f.handedness === "Right") {
+          telemetryGrip.textContent = `Grip: ${f.gripType || "None"}`;
+          telemetryAngle.textContent = `Angle: ${f.toolAngle.toFixed(1)}°`;
+          telemetryDepth.textContent = `Depth: ${f.depth.toFixed(2)}`;
+          const pct = Math.max(0, Math.min(100, (f.depth / 0.12) * 100));
+          depthBar.style.width = `${pct}%`;
+          telemetryVelocity.textContent = `Vel: ${f.velocity.toFixed(2)} u/s`;
+        }
+
+        // Show coordination data when both hands are visible
+        if (f.coordination) {
+          coordCard.style.display = "";
+          const dist = f.coordination.interHandDistance.toFixed(2);
+          const steady = f.coordination.stabilizingHandSteady ? "✅ Steady" : "⚠️ Moving";
+          telemetryCoord.textContent = `Distance: ${dist}  |  Stabilizing hand: ${steady}`;
+        } else {
+          coordCard.style.display = "none";
+        }
       });
 
       sdk.on("handLost", () => {
         labelEl.textContent = "No hand detected";
         labelEl.className = "gesture-badge none";
+        gestureLabelLeft.style.display = "none";
         dynamicLabelEl.textContent = "No dynamic gesture";
         dynamicLabelEl.className = "gesture-badge none";
         
@@ -563,6 +569,7 @@
         telemetryDepth.textContent = "Depth: 0.00";
         depthBar.style.width = "0%";
         telemetryVelocity.textContent = "Vel: 0.00 u/s";
+        coordCard.style.display = "none";
         
         debugEl.textContent = "";
       });
@@ -573,7 +580,7 @@
           `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`,
       });
       hands.setOptions({
-        maxNumHands: 1,
+        maxNumHands: 2,  // Detect both hands
         modelComplexity: 1,
         minDetectionConfidence: 0.6,
         minTrackingConfidence: 0.6,
@@ -598,45 +605,64 @@
           !results.multiHandLandmarks ||
           results.multiHandLandmarks.length === 0
         ) {
-          // Tell SDK no hand this frame
-          sdk.processFrame(null, Date.now());
+          // Tell SDK no hands this frame
+          sdk.processTwoHandFrame({ left: null, right: null, timestamp: Date.now() });
           ctx.restore();
           return;
         }
 
-        const lm = results.multiHandLandmarks[0];
-
-        // Draw skeleton
+        // Draw skeletons for all detected hands
         const handConnections =
           window.HAND_CONNECTIONS ||
           (typeof Hands !== "undefined" ? Hands.HAND_CONNECTIONS : []);
-        window.drawConnectors(ctx, lm, handConnections, {
-          color: "#4ade80",
-          lineWidth: 2,
-        });
-        window.drawLandmarks(ctx, lm, {
-          color: "#facc15",
-          lineWidth: 1,
-          radius: 3,
-        });
+        const handColors = ["#4ade80", "#38bdf8"]; // green for first, blue for second
 
-        // Feed frame into SDK — this triggers all the event callbacks above
-        const handedness =
-          results.multiHandedness?.[0]?.label === "Left" ? "Left" : "Right";
-        const confidence = results.multiHandedness?.[0]?.score;
-        sdk.processFrame(lm, Date.now(), handedness, confidence);
+        for (let i = 0; i < results.multiHandLandmarks.length; i++) {
+          const lm = results.multiHandLandmarks[i];
+          window.drawConnectors(ctx, lm, handConnections, {
+            color: handColors[i] || "#4ade80",
+            lineWidth: 2,
+          });
+          window.drawLandmarks(ctx, lm, {
+            color: "#facc15",
+            lineWidth: 1,
+            radius: 3,
+          });
+        }
 
-        // Debug readout (uses raw functions for display)
-        const angles = ["index", "middle", "ring", "pinky"]
-          .map((f) => `${f.padEnd(6)} angle=${fingerAngle(lm, f).toFixed(1)}°`)
-          .join("\n");
-        const tRatio = thumbExtendRatio(lm).toFixed(2);
-        const liveVector = Mudra.extractFeatureVector(lm);
-        debugEl.textContent =
-          `thumb  ratio=${tRatio} (extend >${THUMB_RATIO})\n` +
-          angles +
-          `\n(extend >${EXTEND_THRESH}°, curl <${CURL_THRESH}°)\n\n` +
-          `Live 5D Vector: [${liveVector.map((v) => v.toFixed(2)).join(", ")}]`;
+        // Build TwoHandFrame from MediaPipe results
+        let left = null;
+        let right = null;
+        for (let i = 0; i < results.multiHandLandmarks.length; i++) {
+          const lm = results.multiHandLandmarks[i];
+          const label = results.multiHandedness?.[i]?.label;
+          const score = results.multiHandedness?.[i]?.score;
+          if (label === "Left") {
+            left = { landmarks: lm, confidence: score };
+          } else {
+            right = { landmarks: lm, confidence: score };
+          }
+        }
+
+        // Feed both hands into SDK
+        sdk.processTwoHandFrame({ left, right, timestamp: Date.now() });
+
+        // Debug readout (shows right hand data, or first available)
+        const debugLm = (right || left)?.landmarks;
+        if (debugLm) {
+          const angles = ["index", "middle", "ring", "pinky"]
+            .map((f) => `${f.padEnd(6)} angle=${fingerAngle(debugLm, f).toFixed(1)}°`)
+            .join("\n");
+          const tRatio = thumbExtendRatio(debugLm).toFixed(2);
+          const liveVector = Mudra.extractFeatureVector(debugLm);
+          const handsDetected = results.multiHandLandmarks.length;
+          debugEl.textContent =
+            `Hands detected: ${handsDetected}\n` +
+            `thumb  ratio=${tRatio} (extend >${THUMB_RATIO})\n` +
+            angles +
+            `\n(extend >${EXTEND_THRESH}°, curl <${CURL_THRESH}°)\n\n` +
+            `Live 5D Vector: [${liveVector.map((v) => v.toFixed(2)).join(", ")}]`;
+        }
 
         ctx.restore();
       });

@@ -16,6 +16,8 @@ export type {
   StrokeConfig,
   StrokeEvent,
   FrameFeatures,
+  TwoHandFrame,
+  HandCoordination,
   GestureSDKOptions,
   SDKEventMap,
 } from "./types";

@@ -1,4 +1,4 @@
-# API Reference — MudraJS v1.0.0
+# API Reference — MudraJS
 
 ## Table of Contents
 
@@ -70,6 +70,11 @@ new GestureSDK(options?: GestureSDKOptions)
 | `minConfidence` | `number` | `0.5` | Skip frames with confidence below this (0-1) |
 | `handFoundHysteresis` | `number` | `3` | Consecutive frames with hand before emitting `handFound` |
 | `handLostHysteresis` | `number` | `5` | Consecutive frames without hand before emitting `handLost` |
+| `depthPushConfig` | `DepthPushConfig` | `undefined` | Enable DepthPush lifecycle events. Pass `{}` for defaults |
+| `strokeConfig` | `StrokeConfig` | `undefined` | Enable grip-gated Stroke events |
+| `customTemplates` | `Array<{name, vector, threshold}>` | `undefined` | Additional static gesture templates |
+| `referenceVector` | `{x, y, z}` | `{0, -1, 0}` | Reference vector for `toolAngle` in `onFrame` |
+| `twoHanded` | `boolean` | `false` | Enable two-hand mode with `processTwoHandFrame()` |
 
 ### Methods
 
@@ -94,7 +99,7 @@ sdk.off('Fist', handler);
 
 #### `.processFrame(landmarks, timestamp, handedness?, confidence?)`
 
-Feed one frame of hand data into the SDK. This is how you connect any hand tracking source to the SDK.
+Feed one frame of hand data into the SDK (single-hand mode).
 
 ```typescript
 sdk.processFrame(
@@ -104,6 +109,35 @@ sdk.processFrame(
   0.95                // optional: detection confidence (0-1)
 );
 ```
+
+#### `.processTwoHandFrame(frame)`
+
+Feed both hands in a single frame (two-hand mode). Each hand runs independent classifiers. Requires `twoHanded: true` in constructor options.
+
+```typescript
+sdk.processTwoHandFrame({
+  left: { landmarks: leftLm, confidence: 0.95 },   // or null
+  right: { landmarks: rightLm, confidence: 0.92 },  // or null
+  timestamp: Date.now(),
+});
+```
+
+#### `.onFrame(callback)`
+
+Register a per-frame callback. Fires EVERY frame with continuous feature data. Use for rendering, haptics, or real-time UI.
+
+```typescript
+sdk.onFrame((features: FrameFeatures) => {
+  console.log(features.gripType);   // "PincerGrip" | null
+  console.log(features.toolAngle);  // degrees
+  console.log(features.depth);      // relative Z
+  console.log(features.velocity);   // units/sec
+});
+```
+
+#### `.offFrame(callback)`
+
+Unregister a per-frame callback.
 
 #### `.reportNoHand()`
 
@@ -119,12 +153,37 @@ Remove all listeners for a specific event, or all listeners for all events.
 
 ### Events
 
+#### Static Gesture Events
+
 | Event | Callback Signature | Description |
 |-------|-------------------|-------------|
 | `'OpenPalm'` | `(event: GestureEvent) => void` | All 5 fingers extended |
 | `'Fist'` | `(event: GestureEvent) => void` | All 5 fingers curled |
-| `'SwipeLeft'` | `(event: GestureEvent) => void` | Fast horizontal hand swipe to the left |
-| `'SwipeRight'` | `(event: GestureEvent) => void` | Fast horizontal hand swipe to the right |
+| `'Peace Sign'` | `(event: GestureEvent) => void` | Index & Middle extended |
+| `'Shoot'` | `(event: GestureEvent) => void` | Gun shape |
+| `'Point'` | `(event: GestureEvent) => void` | Index finger pointing |
+| `'PincerGrip'` | `(event: GestureEvent) => void` | Thumb + index pinched (syringe hold) |
+| `'ThreeFingerGrip'` | `(event: GestureEvent) => void` | Thumb + index + middle pinched |
+| `'gestureClear'` | `() => void` | No static gesture matched (hand in neutral pose) |
+
+#### Dynamic Gesture Events
+
+| Event | Callback Signature | Description |
+|-------|-------------------|-------------|
+| `'SwipeLeft'` | `(event: GestureEvent) => void` | Fast horizontal leftward swipe |
+| `'SwipeRight'` | `(event: GestureEvent) => void` | Fast horizontal rightward swipe |
+| `'Click'` | `(event: GestureEvent) => void` | Z-depth push-pull Air Tap |
+| `'insertionStart'` | `(event: DepthPushEvent) => void` | Push begins (requires `depthPushConfig`) |
+| `'insertionComplete'` | `(event: DepthPushEvent) => void` | Push crosses threshold |
+| `'withdrawal'` | `(event: DepthPushEvent) => void` | Pull-back begins |
+| `'withdrawalComplete'` | `(event: DepthPushEvent) => void` | Pull-back crosses threshold |
+| `'strokeStart'` | `(event: StrokeEvent) => void` | Grip-gated lateral motion begins |
+| `'strokeComplete'` | `(event: StrokeEvent) => void` | Grip-gated lateral motion completes |
+
+#### Meta Events
+
+| Event | Callback Signature | Description |
+|-------|-------------------|-------------|
 | `'gesture'` | `(event: GestureEvent) => void` | Fires for **any** recognized gesture |
 | `'handFound'` | `() => void` | Hand entered the frame (after hysteresis) |
 | `'handLost'` | `() => void` | Hand left the frame (after hysteresis) |
@@ -145,11 +204,13 @@ new MediaPipeSource(sdk: GestureSDK, options: MediaPipeSourceOptions)
 |--------|------|---------|-------------|
 | `videoElement` | `HTMLVideoElement` | *required* | The `<video>` element for camera feed |
 | `facingMode` | `'user' \| 'environment'` | `'user'` | Front or back camera |
-| `maxHands` | `number` | `1` | Max hands to detect |
+| `maxHands` | `number` | `1` | Max hands to detect. Set to `2` for two-hand mode |
 | `modelComplexity` | `0 \| 1` | `1` | 0 = lite (faster), 1 = full (more accurate) |
 | `minDetectionConfidence` | `number` | `0.6` | MediaPipe detection confidence |
 | `minTrackingConfidence` | `number` | `0.6` | MediaPipe tracking confidence |
 | `mediapipeCdnBase` | `string` | jsdelivr CDN | Override CDN URL for MediaPipe WASM files |
+
+When `maxHands >= 2`, `MediaPipeSource` automatically calls `sdk.processTwoHandFrame()` instead of `sdk.processFrame()`, mapping detected hands to left/right using MediaPipe's handedness labels.
 
 ### Methods
 
@@ -172,23 +233,70 @@ new MediaPipeSource(sdk: GestureSDK, options: MediaPipeSourceOptions)
 
 ### Static Gestures
 
-These are recognized from a single frame — the hand is held in a specific pose.
+Recognized from a single frame using 5D angle-vector template matching (orientation-independent).
 
-| Gesture | Detection Criteria | Typical Use |
-|---------|-------------------|-------------|
-| **OpenPalm** | All 5 fingers extended (thumb by distance ratio, others by PIP joint angle > 160°) | Open menu, start interaction |
-| **Fist** | All 5 fingers curled (thumb by distance ratio, others by PIP joint angle < 100°) | Close menu, cancel |
+| Gesture | 5D Vector (approx) | Threshold | Description |
+|---------|-------------------|-----------|-------------|
+| **OpenPalm** | `[0.95, 0.95, 0.95, 0.95, 0.95]` | 0.30 | All fingers extended |
+| **Fist** | `[0.20, 0.20, 0.20, 0.20, 0.20]` | 0.30 | All fingers curled |
+| **Peace Sign** | `[0.95, 0.95, 0.20, 0.20, 0.20]` | 0.35 | V-sign |
+| **Shoot** | `[0.95, 0.20, 0.20, 0.20, 0.95]` | 0.35 | Gun shape |
+| **Point** | `[0.95, 0.20, 0.20, 0.20, 0.25]` | 0.30 | Pointing finger |
+| **PincerGrip** | `[0.45, 0.25, 0.25, 0.25, 0.20]` | 0.30 | Syringe/scalpel hold |
+| **ThreeFingerGrip** | `[0.45, 0.45, 0.25, 0.25, 0.20]` | 0.30 | Three-finger hold |
+
+#### Custom Templates
+
+Inject domain-specific grips without forking the SDK:
+
+```javascript
+const sdk = new GestureSDK({
+  customTemplates: [
+    { name: 'MyCustomGrip', vector: [0.8, 0.3, 0.3, 0.3, 0.5], threshold: 0.25 }
+  ]
+});
+sdk.on('MyCustomGrip', (e) => console.log('Custom grip!'));
+```
 
 ### Dynamic Gestures
 
-These are recognized from a sequence of frames — the hand moves through space.
+Recognized from frame sequences using trajectory analysis and state machines.
 
-| Gesture | Detection Criteria | Typical Use |
-|---------|-------------------|-------------|
-| **SwipeLeft** | Horizontal leftward motion, net distance ≥ 0.25, speed ≥ 0.8/s, straightness ≥ 0.75 | Previous item, navigate back |
-| **SwipeRight** | Horizontal rightward motion, same thresholds | Next item, navigate forward |
+| Gesture | Detection | Payload |
+|---------|-----------|---------|
+| **SwipeLeft/Right** | Distance ≥ 0.25, speed ≥ 0.8/s, straightness ≥ 0.75 | `GestureEvent` |
+| **Click** | Z-depth push+pull cycle, co-movement filtered | `GestureEvent` |
 
-> **Note on mirroring:** Swipe directions are in camera coordinate space (not the mirrored preview). When using a front-facing camera, the raw `SwipeLeft` means the user's hand moved to *their* right. Account for this in your app (the demos handle it automatically).
+### DepthPush Lifecycle (requires `depthPushConfig`)
+
+A 4-state machine tracking finger insertion/withdrawal:
+
+```
+IDLE → PUSHING → INSERTED → WITHDRAWING → IDLE
+       ↑ insertionStart   ↑ withdrawal
+                ↑ insertionComplete     ↑ withdrawalComplete
+```
+
+| Config | Type | Default | Description |
+|--------|------|---------|-------------|
+| `knuckleLandmark` | `number` | `5` (INDEX_MCP) | Tracking finger knuckle |
+| `tipLandmark` | `number` | `8` (INDEX_TIP) | Tracking finger tip |
+| `refKnuckleLandmark` | `number` | `9` (MIDDLE_MCP) | Reference finger knuckle |
+| `refTipLandmark` | `number` | `12` (MIDDLE_TIP) | Reference finger tip |
+| `pushThreshold` | `number` | `0.04` | Min push to trigger insertionComplete |
+| `pullThreshold` | `number` | `0.04` | Min pull to trigger withdrawalComplete |
+| `coMovementDelta` | `number` | `0.04` | Min difference to pass co-movement filter |
+
+### Stroke (Gated Swipe) (requires `strokeConfig`)
+
+Lateral motion gated behind a required static grip. The grip must be held across the entire frame buffer.
+
+| Config | Type | Default | Description |
+|--------|------|---------|-------------|
+| `requiredGrip` | `string` | *required* | Static grip name that must be held (e.g. `"PincerGrip"`) |
+| `minDistance` | `number` | `0.15` | Minimum lateral displacement |
+| `minSpeed` | `number` | `0.4` | Minimum speed (units/sec) |
+| `minStraightness` | `number` | `0.70` | Minimum path straightness ratio |
 
 ---
 
@@ -218,18 +326,74 @@ interface HandFrame {
 
 ```typescript
 interface GestureEvent {
-  gesture: GestureName;           // "OpenPalm" | "Fist" | "SwipeLeft" | "SwipeRight"
+  gesture: GestureName;
   timestamp: number;
   landmarks: Landmark[];
   handedness?: "Left" | "Right";
 }
 ```
 
+### `DepthPushEvent`
+
+```typescript
+interface DepthPushEvent extends GestureEvent {
+  depth: number;  // current Z-depth at event time
+}
+```
+
+### `StrokeEvent`
+
+```typescript
+interface StrokeEvent extends GestureEvent {
+  direction: "left" | "right" | "up" | "down";
+  straightness: number;  // 0-1, path straightness ratio
+  speed: number;         // units/sec
+}
+```
+
+### `FrameFeatures`
+
+```typescript
+interface FrameFeatures {
+  gripType: StaticGestureName | null;
+  toolAngle: number;           // degrees
+  depth: number;               // index finger Z-depth
+  velocity: number;            // wrist speed (units/sec)
+  handedness: "Left" | "Right";
+  featureVector: number[];     // raw 5D vector
+  timestamp: number;
+  coordination?: HandCoordination;  // only in two-hand mode
+}
+```
+
+### `TwoHandFrame`
+
+```typescript
+interface TwoHandFrame {
+  left: { landmarks: Landmark[]; confidence?: number } | null;
+  right: { landmarks: Landmark[]; confidence?: number } | null;
+  timestamp: number;
+}
+```
+
+### `HandCoordination`
+
+```typescript
+interface HandCoordination {
+  stabilizingHandSteady: boolean;  // non-tool hand velocity < threshold
+  interHandDistance: number;        // wrist-to-wrist distance
+}
+```
+
 ### `GestureName`
 
 ```typescript
-type StaticGestureName = "OpenPalm" | "Fist" | "Peace Sign" | "Shoot" | "Point";
-type DynamicGestureName = "SwipeLeft" | "SwipeRight" | "Click";
+type StaticGestureName = "OpenPalm" | "Fist" | "Peace Sign" | "Shoot" | "Point"
+                       | "PincerGrip" | "ThreeFingerGrip";
+type DynamicGestureName = "SwipeLeft" | "SwipeRight" | "Click"
+                        | "insertionStart" | "insertionComplete"
+                        | "withdrawal" | "withdrawalComplete"
+                        | "strokeStart" | "strokeComplete";
 type GestureName = StaticGestureName | DynamicGestureName;
 ```
 
@@ -241,10 +405,12 @@ For advanced users who want direct access to the classifiers without the SDK wra
 
 ```javascript
 import {
-  classifyStaticGesture,  // (landmarks) => StaticGestureName | null
+  classifyStaticGesture,  // (landmarks, customTemplates?) => StaticGestureName | null
+  extractFeatureVector,    // (landmarks) => number[] (5D vector)
   isOpenPalm,             // (landmarks) => boolean
   isFist,                 // (landmarks) => boolean
   DynamicGestureEngine,   // stateful dynamic detector
+  DepthPushEngine,        // stateful depth push lifecycle
   isFingerExtended,       // (landmarks, fingerName) => boolean
   isFingerCurled,         // (landmarks, fingerName) => boolean
   distance,               // (a, b) => number
@@ -280,6 +446,34 @@ hands.onResults((results) => {
 });
 ```
 
+### Virtual Lab Integration
+
+```javascript
+const sdk = new GestureSDK({
+  depthPushConfig: {},
+  strokeConfig: { requiredGrip: 'PincerGrip' },
+  twoHanded: true,
+});
+
+// Injection lifecycle
+sdk.on('insertionStart',    (e) => startInjectionAnim());
+sdk.on('insertionComplete', (e) => completeInjection(e.depth));
+sdk.on('withdrawalComplete', () => removeSyringe());
+
+// Incision (grip-gated swipe)
+sdk.on('strokeComplete', (e) => cutAlongPath(e.direction, e.speed));
+
+// Continuous telemetry for tool rendering
+sdk.onFrame((f) => {
+  updateToolAngle(f.toolAngle);
+  updateDepthGauge(f.depth);
+
+  if (f.coordination) {
+    showStabilizationFeedback(f.coordination.stabilizingHandSteady);
+  }
+});
+```
+
 ### Custom thresholds
 
 ```javascript
@@ -291,6 +485,23 @@ const sdk = new GestureSDK({
   handFoundHysteresis: 5,       // need 5 consecutive frames to confirm hand
   handLostHysteresis: 10,       // wait 10 absent frames before declaring lost
 });
+```
+
+### Two-hand mode with MediaPipeSource
+
+```javascript
+const sdk = new GestureSDK({ twoHanded: true });
+
+const source = new MediaPipeSource(sdk, {
+  videoElement: document.getElementById('video'),
+  maxHands: 2,  // MediaPipeSource auto-routes to processTwoHandFrame()
+});
+
+sdk.on('gesture', (e) => {
+  console.log(`${e.gesture} on ${e.handedness} hand`);
+});
+
+await source.start();
 ```
 
 ### A-Frame integration

@@ -155,6 +155,33 @@ export class MediaPipeSource {
       return;
     }
 
+    // Two-hand mode: build a TwoHandFrame from all detected hands
+    if (this.options.maxHands >= 2 && results.multiHandLandmarks.length >= 1) {
+      let left: { landmarks: any[]; confidence?: number } | null = null;
+      let right: { landmarks: any[]; confidence?: number } | null = null;
+
+      for (let i = 0; i < results.multiHandLandmarks.length; i++) {
+        const landmarks = results.multiHandLandmarks[i];
+        const label = results.multiHandedness?.[i]?.label;
+        const score = results.multiHandedness?.[i]?.score;
+
+        // MediaPipe labels are mirrored for front camera, but we pass them as-is
+        if (label === "Left") {
+          left = { landmarks, confidence: score };
+        } else {
+          right = { landmarks, confidence: score };
+        }
+      }
+
+      this.sdk.processTwoHandFrame({
+        left,
+        right,
+        timestamp: Date.now(),
+      });
+      return;
+    }
+
+    // Single-hand mode (original path)
     const landmarks = results.multiHandLandmarks[0];
     const handedness =
       results.multiHandedness?.[0]?.label === "Left"
