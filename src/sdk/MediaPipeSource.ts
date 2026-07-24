@@ -292,10 +292,11 @@ export class MediaPipeSource {
 
       for (let i = 0; i < results.multiHandLandmarks.length; i++) {
         const landmarks = results.multiHandLandmarks[i];
-        const label = results.multiHandedness?.[i]?.label;
+        const rawLabel = results.multiHandedness?.[i]?.label;
         const score = results.multiHandedness?.[i]?.score;
+        const physicalHandedness = this.getPhysicalHandedness(rawLabel);
 
-        if (label === "Left") {
+        if (physicalHandedness === "Left") {
           left = { landmarks, confidence: score };
         } else {
           right = { landmarks, confidence: score };
@@ -312,13 +313,27 @@ export class MediaPipeSource {
 
     // Single-hand mode (original path)
     const landmarks = results.multiHandLandmarks[0];
-    const handedness =
-      results.multiHandedness?.[0]?.label === "Left"
-        ? ("Left" as const)
-        : ("Right" as const);
+    const rawLabel = results.multiHandedness?.[0]?.label;
+    const handedness = this.getPhysicalHandedness(rawLabel);
     const confidence = results.multiHandedness?.[0]?.score;
 
     this.sdk.processFrame(landmarks, Date.now(), handedness, confidence);
+  }
+
+  /**
+   * Normalizes MediaPipe's raw 3rd-person handedness label to match the user's
+   * physical hand (Left / Right).
+   *
+   * MediaPipe Hands models are trained from a 3rd-person camera perspective.
+   * For front-facing selfie cameras (`facingMode === "user"`), MediaPipe's raw "Left"
+   * label corresponds to the user's physical RIGHT hand.
+   */
+  private getPhysicalHandedness(rawLabel?: string): "Left" | "Right" {
+    const isFrontCamera = this.options.facingMode === "user";
+    if (rawLabel === "Left") {
+      return isFrontCamera ? "Right" : "Left";
+    }
+    return isFrontCamera ? "Left" : "Right";
   }
 
   /**

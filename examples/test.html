@@ -63,22 +63,24 @@
         bufferWindowMs: 600,
         cooldownMs: 200,
         minConfidence: 0.5,
+        twoHanded: true,
       });
 
       // 2. Subscribe to events
-      sdk.on("OpenPalm", (e) => showMenu());
-      sdk.on("Fist", (e) => hideMenu());
-      sdk.on("Peace Sign", (e) => log("✌️ Peace Sign"));
-      sdk.on("PincerGrip", (e) => equipSyringe());
-      sdk.on("Click", (e) => selectObject());
-      sdk.on("SwipeLeft", (e) => prevSlide());
-      sdk.on("SwipeRight", (e) => nextSlide());
+      sdk.on("OpenPalm", (e) => log(`✋ OpenPalm on ${e.handedness} hand`));
+      sdk.on("Fist", (e) => log(`✊ Fist on ${e.handedness} hand`));
+      sdk.on("PincerGrip", (e) => log(`💉 PincerGrip on ${e.handedness} hand`));
+      sdk.on("Click", (e) => log(`👇 Click on ${e.handedness} hand`));
+      sdk.on("Peace Sign", (e) => log(`✌️ Peace Sign ${e.handedness}`));
+      sdk.on("SwipeLeft", (e) => log(`⬅️ SwipeLeft on ${e.handedness} hand`));
+      sdk.on("SwipeRight", (e) => log(`➡️ SwipeRight on ${e.handedness} hand`));
 
       // 3. Connect to camera
       const videoElement = document.getElementById("video");
       const source = new MediaPipeSource(sdk, {
         videoElement,
         drawSkeleton: true,
+        maxHands: 2,
       });
       source.start().then(() => log("✅ Camera active!"));
     </script>
