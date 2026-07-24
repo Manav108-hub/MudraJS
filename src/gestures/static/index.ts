@@ -35,6 +35,12 @@ export function extractFeatureVector(landmarks: Landmark[]): number[] {
   return vector;
 }
 
+function distance2D(a: Landmark, b: Landmark): number {
+  const dx = a.x - b.x;
+  const dy = a.y - b.y;
+  return Math.sqrt(dx * dx + dy * dy);
+}
+
 /**
  * Evaluates template matching for a specific target static gesture name.
  * Returns a GestureResult { detected: boolean, confidence: number }.
@@ -57,7 +63,14 @@ export function matchStaticGestureTemplate(
   let bestConfidence = 0;
   let detected = false;
 
+  const pSize = palmSize(landmarks);
+  const tipDistRatio = pSize > 0 ? distance2D(landmarks[LANDMARK.THUMB_TIP], landmarks[LANDMARK.INDEX_TIP]) / pSize : 1.0;
+
   for (const template of matchingTemplates) {
+    if ((template.name === "PincerGrip" || template.name === "ThreeFingerGrip") && tipDistRatio > 0.50) {
+      continue;
+    }
+
     let sumSq = 0;
     for (let i = 0; i < liveVector.length; i++) {
       sumSq += Math.pow(liveVector[i] - template.vector[i], 2);
@@ -92,10 +105,17 @@ export function classifyStaticGesture(
     ? [...GESTURE_TEMPLATES, ...customTemplates]
     : GESTURE_TEMPLATES;
 
+  const pSize = palmSize(landmarks);
+  const tipDistRatio = pSize > 0 ? distance2D(landmarks[LANDMARK.THUMB_TIP], landmarks[LANDMARK.INDEX_TIP]) / pSize : 1.0;
+
   let bestMatch: StaticGestureName | null = null;
   let minDistance = Infinity;
 
   for (const template of allTemplates) {
+    if ((template.name === "PincerGrip" || template.name === "ThreeFingerGrip") && tipDistRatio > 0.50) {
+      continue;
+    }
+
     let sumSq = 0;
     for (let i = 0; i < liveVector.length; i++) {
       sumSq += Math.pow(liveVector[i] - template.vector[i], 2);

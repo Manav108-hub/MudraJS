@@ -57,6 +57,7 @@ export class HandPipeline {
 
   // Static gesture debouncing & hysteresis
   private staticDebounceMs: number;
+  private staticHysteresis: number;
   private lastStaticGesture: StaticGestureName | null = null;
   private lastStaticFiredAt: number = 0;
   private pendingStaticGesture: StaticGestureName | null = null;
@@ -82,6 +83,7 @@ export class HandPipeline {
   constructor(handedness: "Left" | "Right", options: GestureSDKOptions = {}) {
     this.handedness = handedness;
     this.staticDebounceMs = options.staticDebounceMs ?? 300;
+    this.staticHysteresis = options.staticHysteresis ?? 1;
     this.minConfidence = options.minConfidence ?? 0.5;
     this.handFoundThreshold = options.handFoundHysteresis ?? 3;
     this.handLostThreshold = options.handLostHysteresis ?? 5;
@@ -154,22 +156,50 @@ export class HandPipeline {
       const isNewGesture = rawStaticGesture !== this.lastStaticGesture;
 
       if (isNewGesture) {
-        this.lastStaticGesture = rawStaticGesture;
-        this.lastStaticFiredAt = timestamp;
+        if (rawStaticGesture === this.pendingStaticGesture) {
+          this.pendingStaticCount++;
+        } else {
+          this.pendingStaticGesture = rawStaticGesture;
+          this.pendingStaticCount = 1;
+        }
 
-        const event: GestureEvent = {
-          gesture: rawStaticGesture,
-          timestamp,
-          landmarks,
-          handedness: this.handedness,
-        };
-        events.push({ type: "static", gesture: rawStaticGesture, event, handedness: this.handedness });
+        if (this.pendingStaticCount >= this.staticHysteresis) {
+          this.lastStaticGesture = rawStaticGesture;
+          this.lastStaticFiredAt = timestamp;
+          this.pendingStaticGesture = null;
+          this.pendingStaticCount = 0;
+
+          const event: GestureEvent = {
+            gesture: rawStaticGesture,
+            timestamp,
+            landmarks,
+            handedness: this.handedness,
+          };
+          events.push({ type: "static", gesture: rawStaticGesture, event, handedness: this.handedness });
+        }
+      } else {
+        this.pendingStaticGesture = null;
+        this.pendingStaticCount = 0;
       }
     } else {
       if (this.lastStaticGesture !== null) {
-        events.push({ type: "staticClear", handedness: this.handedness });
+        if (this.pendingStaticGesture === null) {
+          this.pendingStaticGesture = null;
+          this.pendingStaticCount = 1;
+        } else {
+          this.pendingStaticCount++;
+        }
+
+        if (this.pendingStaticCount >= this.staticHysteresis) {
+          events.push({ type: "staticClear", handedness: this.handedness });
+          this.lastStaticGesture = null;
+          this.pendingStaticGesture = null;
+          this.pendingStaticCount = 0;
+        }
+      } else {
+        this.pendingStaticGesture = null;
+        this.pendingStaticCount = 0;
       }
-      this.lastStaticGesture = null;
     }
 
     // --- Dynamic gesture classification ---

@@ -261,6 +261,8 @@ export interface SDKEventMap {
 
 /** Configuration options for GestureSDK. */
 export interface GestureSDKOptions {
+  /** Consecutive frames required to confirm a static gesture transition. Default 2. */
+  staticHysteresis?: number;
   /** Don't re-fire the same static gesture within this window (ms). Default 300. */
   staticDebounceMs?: number;
   /** Rolling buffer window for dynamic gesture detection (ms). Default 600. */
