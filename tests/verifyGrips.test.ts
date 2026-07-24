@@ -24,10 +24,16 @@ function buildGripHand(
   landmarks[1] = { x: 0.45, y: 0.75, z: 0 };
   landmarks[2] = { x: 0.42, y: 0.65, z: 0 };
   if (grip === "PincerGrip" || grip === "ThreeFingerGrip") {
-    // Thumb in pinch position: moderate distance from index MCP
-    // thumbRatio ~ 0.30 (moderate)
-    landmarks[3] = { x: 0.38, y: 0.60, z: 0 };
-    landmarks[4] = { x: 0.35, y: 0.56, z: 0 };
+    // Thumb in pinch position: touching index tip (for Pincer) or middle/index tip gap (for ThreeFinger)
+    if (grip === "PincerGrip") {
+      // Index TIP is at { x: 0.48, y: 0.46, z: 0 }
+      landmarks[3] = { x: 0.42, y: 0.52, z: 0 };
+      landmarks[4] = { x: 0.46, y: 0.47, z: 0 };
+    } else {
+      // Middle TIP is at { x: 0.58, y: 0.46, z: 0 }
+      landmarks[3] = { x: 0.45, y: 0.50, z: 0 };
+      landmarks[4] = { x: 0.50, y: 0.45, z: 0 };
+    }
   } else if (grip === "Point") {
     landmarks[3] = { x: 0.40, y: 0.61, z: 0 };
     landmarks[4] = { x: 0.39, y: 0.62, z: 0 };

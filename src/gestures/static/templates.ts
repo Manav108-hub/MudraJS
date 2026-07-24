@@ -53,18 +53,37 @@ export const GESTURE_TEMPLATES: StaticGestureTemplate[] = [
   },
   {
     name: "PincerGrip",
-    // Thumb + Index pinched closed (both partially bent toward each other),
-    // Middle/Ring/Pinky curled. Represents a syringe or scalpel hold.
-    // Index partially bent (~90-100° → ~0.50), Thumb in pinch position (moderate ratio ~0.30)
-    vector: [0.50, 0.20, 0.20, 0.20, 0.30],
-    threshold: 0.25
+    // Standard Pinch / Syringe Hold: Index bent ~90° (0.50), Middle/Ring/Pinky curled (~0.28),
+    // Thumb tip touching index tip. Because index tip is closer to MCP, the distance ratio is ~0.48.
+    vector: [0.50, 0.28, 0.28, 0.28, 0.48],
+    threshold: 0.30
+  },
+  {
+    name: "PincerGrip",
+    // Extended Pinch / Tool Hold: Index more extended (~115° -> 0.65), Middle/Ring/Pinky curled,
+    // Thumb tip touching index tip (further from MCP -> 0.52).
+    vector: [0.65, 0.28, 0.28, 0.28, 0.52],
+    threshold: 0.30
+  },
+  {
+    name: "PincerGrip",
+    // Relaxed Pinch: Index bent, but middle/ring/pinky are not fully curled tightly against palm
+    // (semi-relaxed curl -> ~0.35).
+    vector: [0.50, 0.35, 0.35, 0.30, 0.48],
+    threshold: 0.30
   },
   {
     name: "ThreeFingerGrip",
-    // Thumb + Index + Middle pinched (all three partially bent),
-    // Ring/Pinky curled. Represents a forceps/tweezers hold.
-    // Index & Middle partially bent (~90-100° → ~0.50), Thumb in pinch position (~0.35)
-    vector: [0.50, 0.50, 0.20, 0.20, 0.35],
-    threshold: 0.25
+    // Standard 3-Finger Pinch (tweezers/forceps): Index & Middle bent ~90° (0.50),
+    // Ring/Pinky curled (~0.28), Thumb tip touching index/middle tips (~0.52).
+    vector: [0.50, 0.50, 0.28, 0.28, 0.52],
+    threshold: 0.30
+  },
+  {
+    name: "ThreeFingerGrip",
+    // Extended 3-Finger Grip / Forceps Hold: Index & Middle more extended (~115° -> 0.65),
+    // Ring/Pinky curled (~0.28), Thumb ratio ~0.56.
+    vector: [0.65, 0.65, 0.28, 0.28, 0.56],
+    threshold: 0.30
   }
 ];

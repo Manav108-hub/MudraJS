@@ -14,6 +14,7 @@ import {
 import { classifyStaticGesture, extractFeatureVector } from "../gestures/static";
 import { StaticGestureTemplate } from "../gestures/static/templates";
 import { DynamicGestureEngine, DynamicEngineResult } from "../gestures/dynamic";
+import { defaultRegistry } from "../registry/GestureRegistry";
 import { angleBetweenVectors, subtract, Vec3 } from "../utils/vectorMath";
 
 /** DepthPush lifecycle event names — these carry a depth field. */
@@ -54,10 +55,13 @@ export class HandPipeline {
   private dynamicEngine: DynamicGestureEngine;
   private customTemplates?: StaticGestureTemplate[];
 
-  // Static gesture debouncing
+  // Static gesture debouncing & hysteresis
   private staticDebounceMs: number;
   private lastStaticGesture: StaticGestureName | null = null;
   private lastStaticFiredAt: number = 0;
+  private pendingStaticGesture: StaticGestureName | null = null;
+  private pendingStaticCount: number = 0;
+  private latestRawStaticGesture: StaticGestureName | null = null;
 
   // Hand presence tracking with hysteresis
   private minConfidence: number;
@@ -131,22 +135,35 @@ export class HandPipeline {
     if (!this.handPresent) return events;
 
     // --- Static gesture classification ---
-    const staticGesture = classifyStaticGesture(landmarks, this.customTemplates);
-    if (staticGesture) {
-      const isNewGesture = staticGesture !== this.lastStaticGesture;
-      const debounceElapsed = timestamp - this.lastStaticFiredAt >= this.staticDebounceMs;
+    let rawStaticGesture: StaticGestureName | null = classifyStaticGesture(landmarks, this.customTemplates);
 
-      if (isNewGesture || debounceElapsed) {
-        this.lastStaticGesture = staticGesture;
+    if (!rawStaticGesture) {
+      let maxConfidence = 0;
+      for (const [name, classifier] of defaultRegistry.getAllStaticGestures()) {
+        const result = classifier(landmarks);
+        if (result.detected && result.confidence > maxConfidence) {
+          maxConfidence = result.confidence;
+          rawStaticGesture = name as StaticGestureName;
+        }
+      }
+    }
+
+    this.latestRawStaticGesture = rawStaticGesture;
+
+    if (rawStaticGesture) {
+      const isNewGesture = rawStaticGesture !== this.lastStaticGesture;
+
+      if (isNewGesture) {
+        this.lastStaticGesture = rawStaticGesture;
         this.lastStaticFiredAt = timestamp;
 
         const event: GestureEvent = {
-          gesture: staticGesture,
+          gesture: rawStaticGesture,
           timestamp,
           landmarks,
           handedness: this.handedness,
         };
-        events.push({ type: "static", gesture: staticGesture, event, handedness: this.handedness });
+        events.push({ type: "static", gesture: rawStaticGesture, event, handedness: this.handedness });
       }
     } else {
       if (this.lastStaticGesture !== null) {
@@ -157,7 +174,7 @@ export class HandPipeline {
 
     // --- Dynamic gesture classification ---
     const frame: HandFrame = { landmarks, timestamp, handedness: this.handedness };
-    const dynamicResults = this.dynamicEngine.processFrame(frame);
+    const dynamicResults = this.dynamicEngine.processFrame(frame, rawStaticGesture);
 
     for (const result of dynamicResults) {
       const evt = this.buildDynamicEvent(result, timestamp, landmarks);
@@ -182,8 +199,9 @@ export class HandPipeline {
   computeFeatures(
     landmarks: Landmark[],
     timestamp: number,
+    rawStaticGesture: StaticGestureName | null = null,
   ): FrameFeatures {
-    const gripType = this.lastStaticGesture;
+    const gripType = rawStaticGesture ?? this.latestRawStaticGesture ?? this.lastStaticGesture;
 
     const wrist = landmarks[LANDMARK.WRIST];
     const middleTip = landmarks[LANDMARK.MIDDLE_TIP];

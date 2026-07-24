@@ -229,10 +229,49 @@
         box-shadow: 0 0 20px rgba(236, 72, 153, 0.15);
         transform: scale(1.08);
       }
+      .gesture-badge.syringeProgress {
+        color: #38bdf8;
+        background: rgba(56, 189, 248, 0.12);
+        border-color: rgba(56, 189, 248, 0.3);
+        box-shadow: 0 0 20px rgba(56, 189, 248, 0.15);
+        transform: scale(1.05);
+      }
+      .gesture-badge.syringeComplete {
+        color: #4ade80;
+        background: rgba(74, 222, 128, 0.15);
+        border-color: rgba(74, 222, 128, 0.4);
+        box-shadow: 0 0 25px rgba(74, 222, 128, 0.2);
+        transform: scale(1.08);
+      }
+      .gesture-badge.syringeCancel {
+        color: #f87171;
+        background: rgba(248, 113, 113, 0.12);
+        border-color: rgba(248, 113, 113, 0.3);
+        box-shadow: 0 0 20px rgba(248, 113, 113, 0.15);
+        transform: scale(1.05);
+      }
       .gesture-badge.none {
         color: #94a3b8;
         font-weight: 500;
         font-size: 18px;
+      }
+      .syringe-progress-container {
+        width: 100%;
+        height: 10px;
+        background: rgba(255, 255, 255, 0.08);
+        border-radius: 5px;
+        margin-top: 8px;
+        overflow: hidden;
+      }
+      .syringe-progress-fill {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(to right, #38bdf8, #818cf8, #c084fc);
+        border-radius: 5px;
+        transition: width 0.08s ease;
+      }
+      .syringe-progress-fill.complete {
+        background: linear-gradient(to right, #4ade80, #2dd4bf);
       }
 
       .telemetry-grid {
@@ -358,6 +397,17 @@
         <h3>Two-Hand Coordination</h3>
         <div id="telemetryCoord" class="telemetry-val">Waiting for both hands…</div>
       </div>
+      <div class="telemetry-card" style="grid-column: span 2;">
+        <h3>Syringe Insertion</h3>
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <span id="syringeState" class="telemetry-val" style="font-size: 14px; color: #94a3b8;">IDLE</span>
+          <span id="syringePercent" class="telemetry-val" style="font-size: 14px;">0%</span>
+        </div>
+        <div class="syringe-progress-container">
+          <div class="syringe-progress-fill" id="syringeBar"></div>
+        </div>
+        <div id="syringeCancelReason" style="margin-top: 6px; font-size: 12px; color: #64748b;"></div>
+      </div>
     </div>
 
     <div id="status"></div>
@@ -447,6 +497,100 @@
       const coordCard = document.getElementById("coordCard");
       const telemetryCoord = document.getElementById("telemetryCoord");
 
+      // --- Syringe Insertion state machine (self-contained, runs alongside SDK) ---
+      const syringeStateEl = document.getElementById("syringeState");
+      const syringePercentEl = document.getElementById("syringePercent");
+      const syringeBarEl = document.getElementById("syringeBar");
+      const syringeCancelEl = document.getElementById("syringeCancelReason");
+      let syringeClearTimeout = null;
+
+      const syringeMachine = new Mudra.SyringeInsertionStateMachine(
+        { gripHoldFrames: 5, maxInsertionDepth: 0.25, minStraightness: 0.82, minSpeed: 0.10, maxSpeed: 2.0 },
+        {
+          onProgress: (p) => {
+            const pct = Math.min(100, p * 100);
+            syringeBarEl.style.width = `${pct}%`;
+            syringeBarEl.className = "syringe-progress-fill";
+            syringePercentEl.textContent = `${pct.toFixed(0)}%`;
+            syringeStateEl.textContent = "TRACKING";
+            syringeStateEl.style.color = "#38bdf8";
+            syringeCancelEl.textContent = "";
+
+            dynamicLabelEl.textContent = `Syringe ${pct.toFixed(0)}%`;
+            dynamicLabelEl.className = "gesture-badge syringeProgress";
+            if (syringeClearTimeout) clearTimeout(syringeClearTimeout);
+          },
+          onComplete: () => {
+            syringeBarEl.style.width = "100%";
+            syringeBarEl.className = "syringe-progress-fill complete";
+            syringePercentEl.textContent = "100%";
+            syringeStateEl.textContent = "COMPLETE ✓";
+            syringeStateEl.style.color = "#4ade80";
+
+            dynamicLabelEl.textContent = "Syringe Complete!";
+            dynamicLabelEl.className = "gesture-badge syringeComplete";
+            if (syringeClearTimeout) clearTimeout(syringeClearTimeout);
+            syringeClearTimeout = setTimeout(() => {
+              dynamicLabelEl.textContent = "No dynamic gesture";
+              dynamicLabelEl.className = "gesture-badge none";
+              syringeStateEl.textContent = "IDLE";
+              syringeStateEl.style.color = "#94a3b8";
+              syringeBarEl.style.width = "0%";
+              syringeBarEl.className = "syringe-progress-fill";
+              syringePercentEl.textContent = "0%";
+              syringeCancelEl.textContent = "";
+            }, 2000);
+          },
+          onCancel: (reason) => {
+            syringeStateEl.textContent = "CANCELLED";
+            syringeStateEl.style.color = "#f87171";
+            syringeCancelEl.textContent = `Reason: ${reason}`;
+
+            dynamicLabelEl.textContent = `Syringe Cancel: ${reason}`;
+            dynamicLabelEl.className = "gesture-badge syringeCancel";
+            if (syringeClearTimeout) clearTimeout(syringeClearTimeout);
+            syringeClearTimeout = setTimeout(() => {
+              dynamicLabelEl.textContent = "No dynamic gesture";
+              dynamicLabelEl.className = "gesture-badge none";
+              syringeStateEl.textContent = "IDLE";
+              syringeStateEl.style.color = "#94a3b8";
+              syringeBarEl.style.width = "0%";
+              syringeBarEl.className = "syringe-progress-fill";
+              syringePercentEl.textContent = "0%";
+              syringeCancelEl.textContent = "";
+            }, 1500);
+          },
+        },
+      );
+
+      // --- Register Custom Gestures via GestureRegistry ---
+      Mudra.defaultRegistry.registerStaticGesture("ThumbsUp", (landmarks) => {
+        if (!landmarks || landmarks.length < 21) return { detected: false, confidence: 0 };
+        const thumbUp = landmarks[4].y < landmarks[2].y;
+        const indexCurled = landmarks[8].y > landmarks[5].y;
+        const middleCurled = landmarks[12].y > landmarks[9].y;
+        if (thumbUp && indexCurled && middleCurled) {
+          return { detected: true, confidence: 0.95 };
+        }
+        return { detected: false, confidence: 0 };
+      });
+
+      Mudra.defaultRegistry.registerDynamicGesture("FastSliceDown", {
+        windowMs: 400,
+        cooldownMs: 600,
+        evaluate: (trajectory) => {
+          if (
+            trajectory.direction === "down" &&
+            trajectory.displacement.y > 0.25 &&
+            trajectory.speed >= 1.0 &&
+            trajectory.straightness >= 0.8
+          ) {
+            return { detected: true, confidence: Math.min(1.0, trajectory.speed / 1.5) };
+          }
+          return { detected: false, confidence: 0 };
+        },
+      });
+
       // --- Subscribe to gesture events ---
       // Helper to update the correct badge for left or right hand
       function updateStaticBadge(e, label, cssClass) {
@@ -464,7 +608,9 @@
       sdk.on("Fist", (e) => updateStaticBadge(e, "Fist", "Fist"));
       sdk.on("Peace Sign", (e) => updateStaticBadge(e, "Peace Sign", "PeaceSign"));
       sdk.on("Shoot", (e) => updateStaticBadge(e, "Shoot", "Shoot"));
-      sdk.on("Point", (e) => updateStaticBadge(e, "Point", "Point"));
+      sdk.on("Point", (e) => updateStaticBadge(e, "Point 👈", "Point"));
+      sdk.on("Pinch", (e) => updateStaticBadge(e, "Pinch 👌", "PincerGrip"));
+      sdk.on("ThumbsUp", (e) => updateStaticBadge(e, "Thumbs Up 👍", "OpenPalm"));
       sdk.on("PincerGrip", (e) => updateStaticBadge(e, "Pincer Grip", "PincerGrip"));
       sdk.on("ThreeFingerGrip", (e) => updateStaticBadge(e, "3-Finger Grip", "ThreeFingerGrip"));
 
@@ -482,6 +628,16 @@
           dynamicLabelEl.textContent = "No dynamic gesture";
           dynamicLabelEl.className = "gesture-badge none";
         }, 1000);
+      });
+
+      sdk.on("FastSliceDown", (e) => {
+        dynamicLabelEl.textContent = "Fast Slice Down! ⚔️";
+        dynamicLabelEl.className = "gesture-badge Click";
+        if (swipeTimeout) clearTimeout(swipeTimeout);
+        swipeTimeout = setTimeout(() => {
+          dynamicLabelEl.textContent = "No dynamic gesture";
+          dynamicLabelEl.className = "gesture-badge none";
+        }, 1200);
       });
 
       sdk.on("gesture", (e) => {
@@ -631,12 +787,18 @@
         }
 
         // Build TwoHandFrame from MediaPipe results
+        // When using front camera (mirrored), MediaPipe reports flipped handedness:
+        // your physical right hand -> MediaPipe "Left", and vice versa. Swap to correct.
         let left = null;
         let right = null;
         for (let i = 0; i < results.multiHandLandmarks.length; i++) {
           const lm = results.multiHandLandmarks[i];
-          const label = results.multiHandedness?.[i]?.label;
+          let label = results.multiHandedness?.[i]?.label;
           const score = results.multiHandedness?.[i]?.score;
+          // Flip for mirrored front camera
+          if (currentFacingMode === "user") {
+            label = label === "Left" ? "Right" : "Left";
+          }
           if (label === "Left") {
             left = { landmarks: lm, confidence: score };
           } else {
@@ -644,8 +806,16 @@
           }
         }
 
+
         // Feed both hands into SDK
-        sdk.processTwoHandFrame({ left, right, timestamp: Date.now() });
+        const now = Date.now();
+        sdk.processTwoHandFrame({ left, right, timestamp: now });
+
+        // Feed hand into syringe insertion machine (either hand — front camera mirrors handedness)
+        const syringeHand = right || left;
+        if (syringeHand && syringeHand.landmarks && syringeHand.landmarks.length >= 21) {
+          syringeMachine.processFrame({ landmarks: syringeHand.landmarks, timestamp: now, handedness: right ? "Right" : "Left" });
+        }
 
         // Debug readout (shows right hand data, or first available)
         const debugLm = (right || left)?.landmarks;

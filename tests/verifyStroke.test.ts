@@ -14,11 +14,11 @@ function buildPincerFrame(wristX: number): Landmark[] {
   // Wrist — controllable X for lateral motion
   landmarks[0] = { x: wristX, y: 0.9, z: 0 };
 
-  // Thumb — pinch position
+  // Thumb — pinch position (touching index tip)
   landmarks[1] = { x: wristX - 0.05, y: 0.75, z: 0 };
   landmarks[2] = { x: wristX - 0.08, y: 0.65, z: 0 };
-  landmarks[3] = { x: wristX - 0.12, y: 0.60, z: 0 };
-  landmarks[4] = { x: wristX - 0.15, y: 0.56, z: 0 };
+  landmarks[3] = { x: wristX - 0.06, y: 0.52, z: 0 };
+  landmarks[4] = { x: wristX - 0.04, y: 0.47, z: 0 };
 
   // Index — partially bent at ~90° (MCP→PIP straight up, PIP→TIP turns sideways)
   landmarks[5] = { x: wristX - 0.10, y: 0.6, z: 0 };    // MCP

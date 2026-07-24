@@ -1,4 +1,4 @@
-import { DynamicGestureName } from "../../types";
+import { DynamicGestureName, GestureResult } from "../../types";
 import { FrameBuffer } from "./frameBuffer";
 
 /**
@@ -14,26 +14,21 @@ function smoothHistory(history: number[]): number[] {
 }
 
 /**
- * Legacy Click classifier — detects a complete push-and-pull A-shape cycle.
- *
- * This is the original stateless function that analyzes the full buffer window
- * for a completed click motion. It remains the primary way the existing
- * DynamicGestureEngine detects "Click" events (discrete, not lifecycle).
- *
- * For granular insertion/withdrawal lifecycle events, use the DepthPushEngine
- * class directly (see depthPush.ts).
+ * Evaluates a frame buffer for a completed Air Click gesture.
+ * Supports dual-pathway detection:
+ * Path A: Z-depth push & pull toward camera
+ * Path B: Y-axis finger tap (rapid index tip flexion down and release)
  */
-export function classifyClick(buffer: FrameBuffer): DynamicGestureName | null {
+export function evaluateClick(buffer: FrameBuffer): GestureResult {
   const frames = buffer.getFrames();
-  if (frames.length < 5) return null;
+  if (frames.length < 4) return { detected: false, confidence: 0 };
 
-  // 1. Calculate relative Z depth (Knuckle.z - Tip.z) for index and middle fingers, and smooth them
-  const rawIndexDz = frames.map(f => f.landmarks[5].z - f.landmarks[8].z);
-  const rawMiddleDz = frames.map(f => f.landmarks[9].z - f.landmarks[12].z);
+  // --- Path A: Z-depth push & pull (Forward Air Tap) ---
+  const rawIndexDz = frames.map((f) => f.landmarks[5].z - f.landmarks[8].z);
+  const rawMiddleDz = frames.map((f) => f.landmarks[9].z - f.landmarks[12].z);
   const indexDzHistory = smoothHistory(rawIndexDz);
   const middleDzHistory = smoothHistory(rawMiddleDz);
 
-  // 2. Find the peak of the index finger push (maximum dz)
   let maxDz = -1.0;
   let maxIndex = -1;
   for (let i = 0; i < indexDzHistory.length; i++) {
@@ -43,26 +38,72 @@ export function classifyClick(buffer: FrameBuffer): DynamicGestureName | null {
     }
   }
 
-  // 3. Peak must be in the middle of the buffer window (not at the absolute edges)
   const boundary = Math.max(1, Math.floor(frames.length * 0.15));
-  if (maxIndex < boundary || maxIndex > frames.length - 1 - boundary) return null;
+  let isZClick = false;
+  let zConfidence = 0;
 
-  // 4. Calculate baselines at the start and end of the buffer
-  const startDz = (indexDzHistory[0] + indexDzHistory[1]) / 2;
-  const endDz = (indexDzHistory[indexDzHistory.length - 1] + indexDzHistory[indexDzHistory.length - 2]) / 2;
+  if (maxIndex >= boundary && maxIndex <= frames.length - 1 - boundary) {
+    const startDz = (indexDzHistory[0] + indexDzHistory[1]) / 2;
+    const endDz =
+      (indexDzHistory[indexDzHistory.length - 1] +
+        (indexDzHistory[indexDzHistory.length - 2] ?? indexDzHistory[0])) /
+      2;
+    const pushDiff = maxDz - startDz;
+    const pullDiff = maxDz - endDz;
 
-  // 5. Verify the relative A-shape push and pull amplitudes
-  const pushDiff = maxDz - startDz;
-  const pullDiff = maxDz - endDz;
-  if (pushDiff < 0.04 || pullDiff < 0.04) return null;
+    const middleStartDz = (middleDzHistory[0] + middleDzHistory[1]) / 2;
+    const middlePeakDz = middleDzHistory[maxIndex];
+    const middlePushDiff = middlePeakDz - middleStartDz;
 
-  // 6. Co-movement filter: Middle finger must NOT push forward in tandem with the index.
-  const middleStartDz = (middleDzHistory[0] + middleDzHistory[1]) / 2;
-  const middlePeakDz = middleDzHistory[maxIndex];
-  const middlePushDiff = middlePeakDz - middleStartDz;
+    // Co-movement filter: index finger must push forward more than middle finger
+    if (pushDiff >= 0.035 && pullDiff >= 0.035 && pushDiff - middlePushDiff >= 0.03) {
+      isZClick = true;
+      zConfidence = Math.min(1.0, Math.max(0.6, pushDiff * 15));
+    }
+  }
 
-  // Index must push forward at least 0.04 units more than the middle finger
-  if (pushDiff - middlePushDiff < 0.04) return null;
+  // --- Path B: Y-axis finger tap (Index TIP dips down and snaps back up) ---
+  const rawIndexY = frames.map((f) => f.landmarks[8].y - f.landmarks[5].y);
+  const indexYHistory = smoothHistory(rawIndexY);
 
-  return "Click";
+  let maxY = -Infinity;
+  let maxYIndex = -1;
+  for (let i = 0; i < indexYHistory.length; i++) {
+    if (indexYHistory[i] > maxY) {
+      maxY = indexYHistory[i];
+      maxYIndex = i;
+    }
+  }
+
+  let isYClick = false;
+  let yConfidence = 0;
+
+  if (maxYIndex >= boundary && maxYIndex <= frames.length - 1 - boundary) {
+    const startY = (indexYHistory[0] + indexYHistory[1]) / 2;
+    const endY =
+      (indexYHistory[indexYHistory.length - 1] +
+        (indexYHistory[indexYHistory.length - 2] ?? indexYHistory[0])) /
+      2;
+    const yDip = maxY - startY;
+    const yReturn = maxY - endY;
+
+    if (yDip >= 0.03 && yReturn >= 0.02) {
+      isYClick = true;
+      yConfidence = Math.min(1.0, Math.max(0.6, yDip * 15));
+    }
+  }
+
+  if (isZClick || isYClick) {
+    const confidence = Math.max(zConfidence, yConfidence);
+    return { detected: true, confidence: Math.round(confidence * 1000) / 1000 };
+  }
+
+  return { detected: false, confidence: 0 };
+}
+
+/**
+ * Legacy Click classifier function.
+ */
+export function classifyClick(buffer: FrameBuffer): DynamicGestureName | null {
+  return evaluateClick(buffer).detected ? "Click" : null;
 }

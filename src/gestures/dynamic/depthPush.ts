@@ -63,6 +63,11 @@ export class DepthPushEngine {
   private peakDz: number = 0;
   private refBaselineDz: number = 0;
 
+  /** EMA-smoothed resting baseline maintained during IDLE. */
+  private restingDz: number = 0;
+  private restingRefDz: number = 0;
+  private readonly baselineAlpha = 0.15;
+
   constructor(config?: DepthPushConfig) {
     this.config = {
       knuckleLandmark: config?.knuckleLandmark ?? 5,   // INDEX_MCP
@@ -102,18 +107,22 @@ export class DepthPushEngine {
     const currentDz = trackingDz[trackingDz.length - 1];
     const currentRefDz = refDz[refDz.length - 1];
 
-    // Baselines are averaged from the first 2 frames
-    const startDz = (trackingDz[0] + trackingDz[1]) / 2;
-    const refStartDz = (refDz[0] + refDz[1]) / 2;
-
     switch (this.state) {
       case "IDLE": {
-        // Look for push beginning: current dz rising significantly above start
-        const pushAmount = currentDz - startDz;
+        // Update EMA resting baseline every frame while idle
+        this.restingDz = this.restingDz === 0
+          ? currentDz
+          : this.restingDz + this.baselineAlpha * (currentDz - this.restingDz);
+        this.restingRefDz = this.restingRefDz === 0
+          ? currentRefDz
+          : this.restingRefDz + this.baselineAlpha * (currentRefDz - this.restingRefDz);
+
+        // Look for push beginning: current dz rising significantly above EMA baseline
+        const pushAmount = currentDz - this.restingDz;
         if (pushAmount > cfg.pushThreshold * 0.5) {
-          // Push is starting
-          this.baselineDz = startDz;
-          this.refBaselineDz = refStartDz;
+          // Push is starting — snapshot the EMA baseline
+          this.baselineDz = this.restingDz;
+          this.refBaselineDz = this.restingRefDz;
           this.peakDz = currentDz;
           this.state = "PUSHING";
           events.push({ type: "insertionStart", depth: currentDz });
@@ -165,10 +174,11 @@ export class DepthPushEngine {
         if (pullAmount >= cfg.pullThreshold) {
           this.state = "IDLE";
           events.push({ type: "withdrawalComplete", depth: currentDz });
+          break;
         }
 
-        // If depth rises again significantly, go back to INSERTED
-        if (currentDz > this.peakDz) {
+        // If depth rises again significantly (with hysteresis), go back to INSERTED
+        if (currentDz > this.peakDz + cfg.pullThreshold * 0.3) {
           this.peakDz = currentDz;
           this.state = "INSERTED";
         }
@@ -185,6 +195,8 @@ export class DepthPushEngine {
     this.baselineDz = 0;
     this.peakDz = 0;
     this.refBaselineDz = 0;
+    this.restingDz = 0;
+    this.restingRefDz = 0;
   }
 
   /** Get the current lifecycle state (for debugging/testing). */

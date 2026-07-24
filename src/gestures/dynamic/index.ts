@@ -1,4 +1,4 @@
-import { HandFrame, DynamicGestureName, DepthPushConfig, StrokeConfig } from "../../types";
+import { HandFrame, DynamicGestureName, DepthPushConfig, StrokeConfig, StaticGestureName } from "../../types";
 import { FrameBuffer } from "./frameBuffer";
 import { DynamicGestureStateMachine } from "./stateMachine";
 import { classifySwipe } from "./swipe";
@@ -6,14 +6,20 @@ import { classifyClick } from "./click";
 import { DepthPushEngine, DepthPushEngineEvent } from "./depthPush";
 import { classifyStroke, resolveStrokeConfig, StrokeResult } from "./stroke";
 import { StaticGestureTemplate } from "../static/templates";
+import { defaultRegistry } from "../../registry/GestureRegistry";
+import "../builtins";
+import { computeTrajectory } from "./trajectory";
 
-export type { DynamicGestureName } from "../../types";
+export type { DynamicGestureName, StaticGestureName } from "../../types";
 export { FrameBuffer } from "./frameBuffer";
 export { computeTrajectory } from "./trajectory";
 export type { Trajectory, Direction } from "./trajectory";
 export { DepthPushEngine } from "./depthPush";
 export type { DepthPushEngineEvent } from "./depthPush";
 export type { StrokeResult } from "./stroke";
+
+/** Static grips that gate the DepthPush engine. */
+const DEPTH_PUSH_GRIPS = new Set<StaticGestureName>(["PincerGrip", "ThreeFingerGrip", "Pinch"]);
 
 /**
  * Result from dynamic engine processing — can be a simple gesture name
@@ -52,6 +58,8 @@ export class DynamicGestureEngine {
   private depthPushEnabled: boolean;
   private strokeConfig?: ReturnType<typeof resolveStrokeConfig>;
   private customTemplates?: StaticGestureTemplate[];
+  /** Tracks whether a valid grip was active on the previous frame. */
+  private previousGripActive: boolean = false;
 
   constructor(
     bufferWindowMs: number = 600,
@@ -74,18 +82,31 @@ export class DynamicGestureEngine {
    * - At most one Swipe, Click, or Stroke (mutually exclusive, uses cooldown)
    * - Zero or more DepthPush lifecycle events (independent of cooldown)
    */
-  processFrame(frame: HandFrame): DynamicEngineResult[] {
+  processFrame(frame: HandFrame, currentGrip?: StaticGestureName | null): DynamicEngineResult[] {
     this.buffer.push(frame);
     const results: DynamicEngineResult[] = [];
 
-    // 1. Swipe / Click / Stroke (shared cooldown)
+    // 1. Dynamic gestures from GestureRegistry (shared cooldown)
     if (this.stateMachine.canFire(frame.timestamp)) {
-      // Try Swipe and Click first (higher priority, well-established)
-      const gesture = classifySwipe(this.buffer) || classifyClick(this.buffer);
-      if (gesture) {
+      const trajectory = computeTrajectory(this.buffer.getFrames());
+      if (trajectory) {
+        for (const [name, config] of defaultRegistry.getAllDynamicGestures()) {
+          const res = config.evaluate(trajectory);
+          if (res.detected) {
+            this.stateMachine.markFired(frame.timestamp);
+            this.buffer.clear();
+            results.push({ gesture: name as DynamicGestureName });
+            return results;
+          }
+        }
+      }
+
+      // Try Click (legacy discrete detector)
+      const clickGesture = classifyClick(this.buffer);
+      if (clickGesture) {
         this.stateMachine.markFired(frame.timestamp);
         this.buffer.clear();
-        results.push({ gesture });
+        results.push({ gesture: clickGesture });
         return results;
       }
 
@@ -106,11 +127,21 @@ export class DynamicGestureEngine {
       }
     }
 
-    // 2. DepthPush lifecycle (independent of cooldown)
+    // 2. DepthPush lifecycle (independent of cooldown, but gated behind grip)
     if (this.depthPushEnabled) {
-      const dpEvents = this.depthPushEngine.processBuffer(this.buffer);
-      for (const ev of dpEvents) {
-        results.push({ gesture: ev.type, depth: ev.depth });
+      const gripActive = currentGrip != null && DEPTH_PUSH_GRIPS.has(currentGrip);
+
+      if (gripActive) {
+        const dpEvents = this.depthPushEngine.processBuffer(this.buffer);
+        for (const ev of dpEvents) {
+          results.push({ gesture: ev.type, depth: ev.depth });
+        }
+        this.previousGripActive = true;
+      } else if (this.previousGripActive) {
+        // Grip was just released — reset DepthPush so finger uncurling
+        // doesn't get misinterpreted as an insertion push.
+        this.depthPushEngine.reset();
+        this.previousGripActive = false;
       }
     }
 

@@ -1,4 +1,4 @@
-import { Landmark, StaticGestureName, LANDMARK } from "../../types";
+import { Landmark, StaticGestureName, LANDMARK, GestureResult } from "../../types";
 import { distance, angleAt, palmSize } from "../../utils/geometry";
 import { GESTURE_TEMPLATES, StaticGestureTemplate } from "./templates";
 
@@ -36,20 +36,58 @@ export function extractFeatureVector(landmarks: Landmark[]): number[] {
 }
 
 /**
+ * Evaluates template matching for a specific target static gesture name.
+ * Returns a GestureResult { detected: boolean, confidence: number }.
+ */
+export function matchStaticGestureTemplate(
+  landmarks: Landmark[],
+  targetName: string,
+  customTemplates?: StaticGestureTemplate[],
+): GestureResult {
+  const liveVector = extractFeatureVector(landmarks);
+  const allTemplates = customTemplates
+    ? [...GESTURE_TEMPLATES, ...customTemplates]
+    : GESTURE_TEMPLATES;
+
+  const matchingTemplates = allTemplates.filter((t) => t.name === targetName);
+  if (matchingTemplates.length === 0) {
+    return { detected: false, confidence: 0 };
+  }
+
+  let bestConfidence = 0;
+  let detected = false;
+
+  for (const template of matchingTemplates) {
+    let sumSq = 0;
+    for (let i = 0; i < liveVector.length; i++) {
+      sumSq += Math.pow(liveVector[i] - template.vector[i], 2);
+    }
+    const dist = Math.sqrt(sumSq);
+
+    if (dist < template.threshold) {
+      detected = true;
+      const confidence = Math.min(1.0, Math.max(0.0, 1.0 - dist / template.threshold));
+      if (confidence > bestConfidence) {
+        bestConfidence = confidence;
+      }
+    }
+  }
+
+  return {
+    detected,
+    confidence: detected ? Math.round(bestConfidence * 1000) / 1000 : 0,
+  };
+}
+
+/**
  * Classifies a single hand frame into a static gesture using Euclidean distance
  * template matching against built-in GESTURE_TEMPLATES plus any custom templates.
- *
- * @param landmarks  21-point hand landmarks
- * @param customTemplates  Optional additional templates to match against (merged with built-ins).
- *   This allows consumers to inject domain-specific grip definitions without forking the SDK.
  */
 export function classifyStaticGesture(
   landmarks: Landmark[],
   customTemplates?: StaticGestureTemplate[],
 ): StaticGestureName | null {
   const liveVector = extractFeatureVector(landmarks);
-
-  // Merge built-in and custom templates
   const allTemplates = customTemplates
     ? [...GESTURE_TEMPLATES, ...customTemplates]
     : GESTURE_TEMPLATES;
@@ -73,11 +111,49 @@ export function classifyStaticGesture(
   return bestMatch;
 }
 
-// Keep legacy functions for backward compatibility, mapped to the new engine
-export function isOpenPalm(landmarks: Landmark[]): boolean {
-  return classifyStaticGesture(landmarks) === "OpenPalm";
+/** Classifies if the hand is in an Open Palm gesture shape. */
+export function isOpenPalm(landmarks: Landmark[]): GestureResult {
+  return matchStaticGestureTemplate(landmarks, "OpenPalm");
 }
 
-export function isFist(landmarks: Landmark[]): boolean {
-  return classifyStaticGesture(landmarks) === "Fist";
+/** Classifies if the hand is in a Fist gesture shape. */
+export function isFist(landmarks: Landmark[]): GestureResult {
+  return matchStaticGestureTemplate(landmarks, "Fist");
+}
+
+/** Classifies if the hand is in a Pointing gesture shape. */
+export function isPoint(landmarks: Landmark[]): GestureResult {
+  return matchStaticGestureTemplate(landmarks, "Point");
+}
+
+/** Classifies if the hand is in a Pinch gesture shape (thumb tip near index tip). */
+export function isPinch(landmarks: Landmark[]): GestureResult {
+  const pSize = palmSize(landmarks);
+  if (pSize <= 0) return { detected: false, confidence: 0 };
+
+  // Direct geometric check: Thumb tip (4) to Index tip (8) distance relative to palm size
+  const tipDist = distance(landmarks[LANDMARK.THUMB_TIP], landmarks[LANDMARK.INDEX_TIP]);
+  const ratio = tipDist / pSize;
+  const PINCH_THRESHOLD = 0.25;
+
+  // Middle tip distance to thumb tip (must be distinct from index-thumb pinch so resting chin fist is avoided)
+  const middleDist = distance(landmarks[LANDMARK.THUMB_TIP], landmarks[LANDMARK.MIDDLE_TIP]);
+  const middleRatio = middleDist / pSize;
+
+  if (ratio <= PINCH_THRESHOLD && middleRatio >= 0.18) {
+    const confidence = Math.min(1.0, Math.max(0.0, 1.0 - ratio / PINCH_THRESHOLD));
+    return { detected: true, confidence: Math.round(confidence * 1000) / 1000 };
+  }
+
+  return { detected: false, confidence: 0 };
+}
+
+/** Classifies if the hand is in a Peace Sign gesture shape (V-sign). */
+export function isPeaceSign(landmarks: Landmark[]): GestureResult {
+  return matchStaticGestureTemplate(landmarks, "Peace Sign");
+}
+
+/** Classifies if the hand is in a Shoot / Gun gesture shape. */
+export function isShoot(landmarks: Landmark[]): GestureResult {
+  return matchStaticGestureTemplate(landmarks, "Shoot");
 }

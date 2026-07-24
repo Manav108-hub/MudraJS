@@ -70,10 +70,10 @@ console.log("isFist:    ", isFist(fistHand), "(expect true)");
 console.log("classify:  ", classifyStaticGesture(fistHand), "(expect Fist)");
 
 const allPassed =
-  isOpenPalm(openPalmHand) === true &&
-  isFist(openPalmHand) === false &&
-  isOpenPalm(fistHand) === false &&
-  isFist(fistHand) === true;
+  isOpenPalm(openPalmHand).detected === true &&
+  isFist(openPalmHand).detected === false &&
+  isOpenPalm(fistHand).detected === false &&
+  isFist(fistHand).detected === true;
 
 console.log("\n" + (allPassed ? "✅ ALL CHECKS PASSED" : "❌ SOME CHECKS FAILED"));
 process.exit(allPassed ? 0 : 1);

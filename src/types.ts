@@ -45,8 +45,27 @@ export const LANDMARK = {
   PINKY_TIP: 20,
 } as const;
 
+import type { FrameBuffer } from "./gestures/dynamic/frameBuffer";
+import type { Trajectory } from "./gestures/dynamic/trajectory";
+
+/** Standardized result shape returned by all gesture classifiers (built-in & custom). */
+export interface GestureResult {
+  detected: boolean;
+  confidence: number;
+}
+
+/** Static gesture classifier function signature. */
+export type StaticGestureClassifier = (landmarks: Landmark[]) => GestureResult;
+
+/** Dynamic gesture evaluator configuration. */
+export interface DynamicGestureConfig {
+  evaluate: (trajectory: Trajectory, buffer?: FrameBuffer) => GestureResult;
+  windowMs?: number;
+  cooldownMs?: number;
+}
+
 /** Static gesture names recognized by the SDK. */
-export type StaticGestureName = "OpenPalm" | "Fist" | "Peace Sign" | "Shoot" | "Point" | "PincerGrip" | "ThreeFingerGrip";
+export type StaticGestureName = "OpenPalm" | "Fist" | "Peace Sign" | "Shoot" | "Point" | "Pinch" | "PincerGrip" | "ThreeFingerGrip" | (string & {});
 
 /** Dynamic gesture names recognized by the SDK. */
 export type DynamicGestureName =
@@ -58,10 +77,14 @@ export type DynamicGestureName =
   | "withdrawal"
   | "withdrawalComplete"
   | "strokeStart"
-  | "strokeComplete";
+  | "strokeComplete"
+  | "syringeProgress"
+  | "syringeComplete"
+  | "syringeCancel"
+  | (string & {});
 
 /** Any gesture the SDK can emit. */
-export type GestureName = StaticGestureName | DynamicGestureName;
+export type GestureName = StaticGestureName | DynamicGestureName | (string & {});
 
 /**
  * Per-frame feature data emitted by the onFrame callback.
@@ -170,8 +193,34 @@ export interface StrokeEvent extends GestureEvent {
   speed: number;
 }
 
+/**
+ * Configuration for the SyringeInsertion engine.
+ * All fields are optional — sensible defaults are provided.
+ */
+export interface SyringeInsertionConfig {
+  /** Consecutive frames isPrecisionGrip must hold before tracking begins. Default: 5 (~83ms at 60fps) */
+  gripHoldFrames?: number;
+  /** Normalized forward travel distance that represents progress=1.0. Default: 0.30 */
+  maxInsertionDepth?: number;
+  /** Minimum straightness (0-1) for the motion path. Default: 0.85 */
+  minStraightness?: number;
+  /** Minimum speed (normalized units/sec). Default: 0.15 */
+  minSpeed?: number;
+  /** Maximum speed (normalized units/sec). Default: 1.2 */
+  maxSpeed?: number;
+}
+
+/** Extended event payload for SyringeInsertion lifecycle events. */
+export interface SyringeInsertionEvent extends GestureEvent {
+  /** Current insertion progress, normalized 0–1. */
+  progress: number;
+  /** Cancel reason (only present on syringeCancel events). */
+  reason?: "gripLost" | "reversal" | "jitter" | "tooFast" | "tooSlow";
+}
+
 /** All events the SDK can emit, mapped to their callback signatures. */
 export interface SDKEventMap {
+  [key: string]: (event: any) => void;
   OpenPalm: (event: GestureEvent) => void;
   Fist: (event: GestureEvent) => void;
   "Peace Sign": (event: GestureEvent) => void;
@@ -194,6 +243,12 @@ export interface SDKEventMap {
   strokeStart: (event: StrokeEvent) => void;
   /** Stroke lifecycle: gated lateral motion completed. */
   strokeComplete: (event: StrokeEvent) => void;
+  /** SyringeInsertion: continuous progress update (0–1). */
+  syringeProgress: (event: SyringeInsertionEvent) => void;
+  /** SyringeInsertion: insertion reached max depth. */
+  syringeComplete: (event: SyringeInsertionEvent) => void;
+  /** SyringeInsertion: insertion cancelled (grip lost, reversal, etc.). */
+  syringeCancel: (event: SyringeInsertionEvent) => void;
   /** Fires for ANY recognized gesture. */
   gesture: (event: GestureEvent) => void;
   /** Fires when a recognized static gesture is no longer detected (hand returned to neutral). */
@@ -222,6 +277,8 @@ export interface GestureSDKOptions {
   depthPushConfig?: DepthPushConfig;
   /** Configuration for the Stroke (gated swipe) engine. Enables grip-gated lateral motion events. */
   strokeConfig?: StrokeConfig;
+  /** Configuration for the SyringeInsertion engine. Enables precision-grip forward-motion tracking. */
+  syringeInsertionConfig?: SyringeInsertionConfig;
   /** Additional static gesture templates to match against (merged with built-ins).
    *  Allows consumers to inject domain-specific grip definitions without forking the SDK. */
   customTemplates?: Array<{ name: string; vector: number[]; threshold: number }>;
