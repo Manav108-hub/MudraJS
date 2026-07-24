@@ -32,33 +32,34 @@
     <div id="log">Waiting for camera...</div>
 
     <script>
-      const { GestureSDK, MediaPipeSource } = Mudra;
+      // 1. Destructure SDK tools and finger helper functions
+      const { GestureSDK, MediaPipeSource, isFingerExtended, isFingerCurled } =
+        Mudra;
 
       function log(msg) {
         document.getElementById("log").innerHTML += `<div>${msg}</div>`;
       }
 
-      // Handlers
-      function showMenu() {
-        log("📋 showMenu() -> OpenPalm");
-      }
-      function hideMenu() {
-        log("✊ hideMenu() -> Fist");
-      }
-      function equipSyringe() {
-        log("💉 equipSyringe() -> PincerGrip");
-      }
-      function selectObject() {
-        log("👇 selectObject() -> Click");
-      }
-      function prevSlide() {
-        log("⬅️ prevSlide() -> SwipeLeft");
-      }
-      function nextSlide() {
-        log("➡️ nextSlide() -> SwipeRight");
-      }
+      // 2. REGISTER YOUR CUSTOM STATIC GESTURE ("ThumbsUp")
+      Mudra.defaultRegistry.registerStaticGesture("ThumbsUp", (landmarks) => {
+        if (!landmarks || landmarks.length < 21) {
+          return { detected: false, confidence: 0 };
+        }
 
-      // 1. Create SDK with corrected 'bufferWindowMs'
+        // Simple natural checks using finger helper functions
+        const thumbOk = isFingerExtended(landmarks, "thumb");
+        const indexOk = isFingerCurled(landmarks, "index");
+        const middleOk = isFingerCurled(landmarks, "middle");
+        const ringOk = isFingerCurled(landmarks, "ring");
+        const pinkyOk = isFingerCurled(landmarks, "pinky");
+
+        if (thumbOk && indexOk && middleOk && ringOk && pinkyOk) {
+          return { detected: true, confidence: 0.95 }; // Detected!
+        }
+        return { detected: false, confidence: 0 };
+      });
+
+      // 3. Create GestureSDK instance
       const sdk = new GestureSDK({
         bufferWindowMs: 600,
         cooldownMs: 200,
@@ -66,7 +67,8 @@
         twoHanded: true,
       });
 
-      // 2. Subscribe to events
+      // 4. Subscribe to Built-in AND Custom Gestures!
+      sdk.on("ThumbsUp", (e) => log(`👍 ThumbsUp on ${e.handedness} hand`)); // 👈 Custom Gesture
       sdk.on("OpenPalm", (e) => log(`✋ OpenPalm on ${e.handedness} hand`));
       sdk.on("Fist", (e) => log(`✊ Fist on ${e.handedness} hand`));
       sdk.on("PincerGrip", (e) => log(`💉 PincerGrip on ${e.handedness} hand`));
@@ -75,14 +77,15 @@
       sdk.on("SwipeLeft", (e) => log(`⬅️ SwipeLeft on ${e.handedness} hand`));
       sdk.on("SwipeRight", (e) => log(`➡️ SwipeRight on ${e.handedness} hand`));
 
-      // 3. Connect to camera
+      // 5. Connect to camera with built-in skeleton overlay
       const videoElement = document.getElementById("video");
       const source = new MediaPipeSource(sdk, {
         videoElement,
         drawSkeleton: true,
         maxHands: 2,
       });
-      source.start().then(() => log("✅ Camera active!"));
+
+      source.start().then(() => log("✅ Camera & Custom Gesture active!"));
     </script>
   </body>
 </html>
