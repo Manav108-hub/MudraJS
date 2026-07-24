@@ -203,6 +203,10 @@ new MediaPipeSource(sdk: GestureSDK, options: MediaPipeSourceOptions)
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `videoElement` | `HTMLVideoElement` | *required* | The `<video>` element for camera feed |
+| `canvasElement` | `HTMLCanvasElement` | `undefined` | Optional `<canvas>` for rendering skeleton overlay |
+| `drawSkeleton` | `boolean` | `false` | Draw live 21-point hand skeleton overlay |
+| `skeletonColor` | `string` | `'#38bdf8'` | Color for skeleton connection lines |
+| `jointColor` | `string` | `'#facc15'` | Color for joint landmark dots |
 | `facingMode` | `'user' \| 'environment'` | `'user'` | Front or back camera |
 | `maxHands` | `number` | `1` | Max hands to detect. Set to `2` for two-hand mode |
 | `modelComplexity` | `0 \| 1` | `1` | 0 = lite (faster), 1 = full (more accurate) |
@@ -219,6 +223,7 @@ When `maxHands >= 2`, `MediaPipeSource` automatically calls `sdk.processTwoHandF
 | `start(): Promise<void>` | Load MediaPipe models and start camera |
 | `stop(): Promise<void>` | Stop camera and MediaPipe processing |
 | `switchCamera(): Promise<void>` | Toggle between front and back camera |
+| `setDrawSkeleton(enabled: boolean): void` | Dynamically enable/disable hand skeleton drawing at runtime |
 
 ### Properties
 

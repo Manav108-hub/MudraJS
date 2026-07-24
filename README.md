@@ -35,6 +35,7 @@ sdk.on('SwipeRight',  (e) => nextSlide());
 // 3. Connect to camera (optional helper — or feed frames manually)
 const source = new MediaPipeSource(sdk, {
   videoElement: document.getElementById('video'),
+  drawSkeleton: true, // (Optional) Enable live hand skeleton overlay
 });
 await source.start();
 ```

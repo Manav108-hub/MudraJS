@@ -15,6 +15,7 @@ import { GestureSDK } from "./GestureSDK";
  *
  * const source = new MediaPipeSource(sdk, {
  *   videoElement: document.getElementById('video') as HTMLVideoElement,
+ *   drawSkeleton: true, // Enables live hand skeleton drawing
  * });
  * await source.start();
  * ```
@@ -24,6 +25,14 @@ import { GestureSDK } from "./GestureSDK";
 export interface MediaPipeSourceOptions {
   /** The <video> element to use for camera feed. */
   videoElement: HTMLVideoElement;
+  /** Optional <canvas> element for rendering hand skeleton overlay. */
+  canvasElement?: HTMLCanvasElement;
+  /** Whether to draw hand skeleton overlay on canvas. Default false. */
+  drawSkeleton?: boolean;
+  /** Color of skeleton connection lines. Default "#38bdf8" (cyan). */
+  skeletonColor?: string;
+  /** Color of joint dots. Default "#facc15" (yellow). */
+  jointColor?: string;
   /** Camera facing mode. Default 'user' (front). */
   facingMode?: "user" | "environment";
   /** Maximum number of hands to detect. Default 1. */
@@ -44,15 +53,23 @@ declare const Camera: any;
 
 export class MediaPipeSource {
   private sdk: GestureSDK;
-  private options: Required<MediaPipeSourceOptions>;
+  private options: Required<Omit<MediaPipeSourceOptions, "canvasElement">> & {
+    canvasElement?: HTMLCanvasElement;
+  };
   private hands: any = null;
   private camera: any = null;
   private running = false;
+  private canvasElement: HTMLCanvasElement | null = null;
+  private autoCreatedCanvas = false;
 
   constructor(sdk: GestureSDK, options: MediaPipeSourceOptions) {
     this.sdk = sdk;
     this.options = {
       videoElement: options.videoElement,
+      canvasElement: options.canvasElement,
+      drawSkeleton: options.drawSkeleton ?? false,
+      skeletonColor: options.skeletonColor ?? "#38bdf8",
+      jointColor: options.jointColor ?? "#facc15",
       facingMode: options.facingMode ?? "user",
       maxHands: options.maxHands ?? 1,
       modelComplexity: options.modelComplexity ?? 1,
@@ -62,6 +79,9 @@ export class MediaPipeSource {
         options.mediapipeCdnBase ??
         "https://cdn.jsdelivr.net/npm/@mediapipe/hands/",
     };
+    if (options.canvasElement) {
+      this.canvasElement = options.canvasElement;
+    }
   }
 
   /**
@@ -75,6 +95,10 @@ export class MediaPipeSource {
 
     // Ensure MediaPipe scripts are loaded
     await this.ensureMediaPipeLoaded();
+
+    if (this.options.drawSkeleton) {
+      this.setupCanvasIfNeeded();
+    }
 
     // Initialize MediaPipe Hands
     this.hands = new Hands({
@@ -122,6 +146,26 @@ export class MediaPipeSource {
       this.hands.close();
       this.hands = null;
     }
+
+    if (this.canvasElement) {
+      const ctx = this.canvasElement.getContext("2d");
+      if (ctx) {
+        ctx.clearRect(0, 0, this.canvasElement.width, this.canvasElement.height);
+      }
+    }
+  }
+
+  /** Enable or disable skeleton drawing dynamically at runtime. */
+  setDrawSkeleton(enabled: boolean): void {
+    this.options.drawSkeleton = enabled;
+    if (enabled) {
+      this.setupCanvasIfNeeded();
+    } else if (this.canvasElement) {
+      const ctx = this.canvasElement.getContext("2d");
+      if (ctx) {
+        ctx.clearRect(0, 0, this.canvasElement.width, this.canvasElement.height);
+      }
+    }
   }
 
   /** Toggle between front and back camera. Restarts the camera. */
@@ -146,7 +190,79 @@ export class MediaPipeSource {
 
   // --- Private ---
 
+  private setupCanvasIfNeeded(): void {
+    if (this.canvasElement) return;
+    if (typeof document === "undefined") return;
+
+    const video = this.options.videoElement;
+    const parent = video.parentElement;
+    if (!parent) return;
+
+    if (getComputedStyle(parent).position === "static") {
+      parent.style.position = "relative";
+    }
+
+    const canvas = document.createElement("canvas");
+    canvas.style.position = "absolute";
+    canvas.style.top = "0";
+    canvas.style.left = "0";
+    canvas.style.width = "100%";
+    canvas.style.height = "100%";
+    canvas.style.pointerEvents = "none";
+    canvas.style.transform = getComputedStyle(video).transform || "none";
+
+    parent.appendChild(canvas);
+    this.canvasElement = canvas;
+    this.autoCreatedCanvas = true;
+  }
+
+  private renderSkeleton(results: any): void {
+    if (!this.canvasElement) return;
+    const ctx = this.canvasElement.getContext("2d");
+    if (!ctx) return;
+
+    const video = this.options.videoElement;
+    const width = video.videoWidth || 640;
+    const height = video.videoHeight || 480;
+
+    if (this.canvasElement.width !== width || this.canvasElement.height !== height) {
+      this.canvasElement.width = width;
+      this.canvasElement.height = height;
+    }
+
+    ctx.save();
+    ctx.clearRect(0, 0, width, height);
+
+    if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+      const drawConnectors = (window as any).drawConnectors;
+      const drawLandmarks = (window as any).drawLandmarks;
+      const handConnections =
+        (window as any).HAND_CONNECTIONS ||
+        (typeof Hands !== "undefined" ? Hands.HAND_CONNECTIONS : []);
+
+      for (const landmarks of results.multiHandLandmarks) {
+        if (typeof drawConnectors === "function") {
+          drawConnectors(ctx, landmarks, handConnections, {
+            color: this.options.skeletonColor,
+            lineWidth: 3,
+          });
+        }
+        if (typeof drawLandmarks === "function") {
+          drawLandmarks(ctx, landmarks, {
+            color: this.options.jointColor,
+            radius: 4,
+          });
+        }
+      }
+    }
+    ctx.restore();
+  }
+
   private onResults(results: any): void {
+    if (this.options.drawSkeleton) {
+      this.renderSkeleton(results);
+    }
+
     if (
       !results.multiHandLandmarks ||
       results.multiHandLandmarks.length === 0
@@ -165,7 +281,6 @@ export class MediaPipeSource {
         const label = results.multiHandedness?.[i]?.label;
         const score = results.multiHandedness?.[i]?.score;
 
-        // MediaPipe labels are mirrored for front camera, but we pass them as-is
         if (label === "Left") {
           left = { landmarks, confidence: score };
         } else {
@@ -203,6 +318,12 @@ export class MediaPipeSource {
       "https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js",
       "https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js",
     ];
+
+    if (this.options.drawSkeleton) {
+      scripts.push(
+        "https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"
+      );
+    }
 
     for (const src of scripts) {
       if (document.querySelector(`script[src="${src}"]`)) continue;
