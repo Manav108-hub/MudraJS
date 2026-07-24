@@ -2,107 +2,85 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <title>MudraJS - Test Page with Built-in Hand Skeleton</title>
-    <style>
-      body {
-        margin: 0;
-        background: #0f172a;
-        color: #f8fafc;
-        font-family: system-ui, -apple-system, sans-serif;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        padding: 20px;
-      }
-      h1 {
-        margin-bottom: 8px;
-        color: #38bdf8;
-      }
-      .stage {
-        position: relative;
-        width: 480px;
-        height: 360px;
-        background: #1e293b;
-        border-radius: 12px;
-        overflow: hidden;
-        margin-bottom: 20px;
-        border: 1px solid rgba(255, 255, 255, 0.1);
-      }
-      video {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-        transform: scaleX(-1);
-      }
-      #log {
-        width: 480px;
-        height: 180px;
-        background: #1e293b;
-        border-radius: 8px;
-        padding: 12px;
-        font-family: monospace;
-        font-size: 13px;
-        overflow-y: auto;
-        box-sizing: border-box;
-        border: 1px solid #334155;
-      }
-    </style>
+    <title>MudraJS - Test Page</title>
 
-    <!-- MudraJS UMD Bundle -->
+    <!-- 1. MediaPipe CDN Dependencies -->
+    <script
+      src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"
+      crossorigin="anonymous"
+    ></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"
+      crossorigin="anonymous"
+    ></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"
+      crossorigin="anonymous"
+    ></script>
+
+    <!-- 2. MudraJS UMD Bundle -->
     <script src="../dist/mudra.umd.js"></script>
   </head>
   <body>
     <h1>MudraJS Test Page</h1>
-    <p>Built-in Hand Skeleton Feature</p>
-
-    <div class="stage">
-      <video id="video" autoplay playsinline></video>
-    </div>
-
+    <video
+      id="video"
+      autoplay
+      playsinline
+      style="width: 480px; height: 360px"
+    ></video>
     <div id="log">Waiting for camera...</div>
 
     <script>
       const { GestureSDK, MediaPipeSource } = Mudra;
 
       function log(msg) {
-        const logBox = document.getElementById("log");
-        logBox.innerHTML = `<div>[${new Date().toLocaleTimeString()}] ${msg}</div>` + logBox.innerHTML;
+        document.getElementById("log").innerHTML += `<div>${msg}</div>`;
       }
 
       // Handlers
-      function showMenu()     { log("📋 showMenu() -> OpenPalm"); }
-      function hideMenu()     { log("✊ hideMenu() -> Fist"); }
-      function equipSyringe() { log("💉 equipSyringe() -> PincerGrip"); }
-      function selectObject() { log("👇 selectObject() -> Click"); }
-      function prevSlide()    { log("⬅️ prevSlide() -> SwipeLeft"); }
-      function nextSlide()    { log("➡️ nextSlide() -> SwipeRight"); }
+      function showMenu() {
+        log("📋 showMenu() -> OpenPalm");
+      }
+      function hideMenu() {
+        log("✊ hideMenu() -> Fist");
+      }
+      function equipSyringe() {
+        log("💉 equipSyringe() -> PincerGrip");
+      }
+      function selectObject() {
+        log("👇 selectObject() -> Click");
+      }
+      function prevSlide() {
+        log("⬅️ prevSlide() -> SwipeLeft");
+      }
+      function nextSlide() {
+        log("➡️ nextSlide() -> SwipeRight");
+      }
 
-      // 1. Create SDK
+      // 1. Create SDK with corrected 'bufferWindowMs'
       const sdk = new GestureSDK({
         bufferWindowMs: 600,
         cooldownMs: 200,
         minConfidence: 0.5,
       });
 
-      // 2. Subscribe to gesture events
-      sdk.on("OpenPalm",    () => showMenu());
-      sdk.on("Fist",        () => hideMenu());
-      sdk.on("Peace Sign",  () => log("✌️ Peace Sign"));
-      sdk.on("PincerGrip",  () => equipSyringe());
-      sdk.on("Click",       () => selectObject());
-      sdk.on("SwipeLeft",   () => prevSlide());
-      sdk.on("SwipeRight",  () => nextSlide());
+      // 2. Subscribe to events
+      sdk.on("OpenPalm", (e) => showMenu());
+      sdk.on("Fist", (e) => hideMenu());
+      sdk.on("Peace Sign", (e) => log("✌️ Peace Sign"));
+      sdk.on("PincerGrip", (e) => equipSyringe());
+      sdk.on("Click", (e) => selectObject());
+      sdk.on("SwipeLeft", (e) => prevSlide());
+      sdk.on("SwipeRight", (e) => nextSlide());
 
-      // 3. Connect MediaPipeSource with built-in hand skeleton option!
+      // 3. Connect to camera
       const videoElement = document.getElementById("video");
       const source = new MediaPipeSource(sdk, {
-        videoElement: videoElement,
-        drawSkeleton: true, // <-- SET TO true OR false TO TOGGLE SKELETON
-        skeletonColor: "#38bdf8", // Optional line color
-        jointColor: "#facc15",    // Optional joint dot color
+        videoElement,
+        drawSkeleton: true,
       });
-
-      source.start().then(() => log("✅ Camera & Hand Skeleton active!"));
+      source.start().then(() => log("✅ Camera active!"));
     </script>
   </body>
 </html>

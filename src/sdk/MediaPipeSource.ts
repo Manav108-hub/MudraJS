@@ -195,11 +195,21 @@ export class MediaPipeSource {
     if (typeof document === "undefined") return;
 
     const video = this.options.videoElement;
-    const parent = video.parentElement;
-    if (!parent) return;
+    let container: HTMLElement | null = video.parentElement;
 
-    if (getComputedStyle(parent).position === "static") {
-      parent.style.position = "relative";
+    if (!container || container === document.body) {
+      container = document.createElement("div");
+      container.style.position = "relative";
+      container.style.display = "inline-block";
+      container.style.lineHeight = "0";
+      if (video.parentElement) {
+        video.parentElement.insertBefore(container, video);
+      }
+      container.appendChild(video);
+    } else {
+      if (getComputedStyle(container).position === "static") {
+        container.style.position = "relative";
+      }
     }
 
     const canvas = document.createElement("canvas");
@@ -209,9 +219,8 @@ export class MediaPipeSource {
     canvas.style.width = "100%";
     canvas.style.height = "100%";
     canvas.style.pointerEvents = "none";
-    canvas.style.transform = getComputedStyle(video).transform || "none";
 
-    parent.appendChild(canvas);
+    container.appendChild(canvas);
     this.canvasElement = canvas;
     this.autoCreatedCanvas = true;
   }
@@ -228,6 +237,11 @@ export class MediaPipeSource {
     if (this.canvasElement.width !== width || this.canvasElement.height !== height) {
       this.canvasElement.width = width;
       this.canvasElement.height = height;
+    }
+
+    const videoTransform = video.style.transform || getComputedStyle(video).transform;
+    if (videoTransform && videoTransform !== "none") {
+      this.canvasElement.style.transform = videoTransform;
     }
 
     ctx.save();
