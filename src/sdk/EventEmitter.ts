@@ -47,8 +47,12 @@ export class EventEmitter {
     const set = this.listeners[event] as Set<SDKEventMap[K]> | undefined;
     if (!set) return;
     for (const cb of set) {
-      // Each listener signature matches Parameters<SDKEventMap[K]>, so this is safe.
-      (cb as (...a: Parameters<SDKEventMap[K]>) => void)(...args);
+      try {
+        // Each listener signature matches Parameters<SDKEventMap[K]>, so this is safe.
+        (cb as (...a: Parameters<SDKEventMap[K]>) => void)(...args);
+      } catch (err) {
+        console.error(`[MudraSDK] Listener error on "${String(event)}":`, err);
+      }
     }
   }
 

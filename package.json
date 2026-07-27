@@ -23,10 +23,8 @@
     "API_DOCS.md"
   ],
   "scripts": {
-    "build:tsc": "tsc --noEmit",
-    "build:bundle": "tsup",
     "build": "tsup",
-    "verify": "npx tsx tests/verify.test.ts && npx tsx tests/verifySwipe.test.ts && npx tsx tests/sdk.test.ts",
+    "verify": "npx tsx tests/registry.test.ts && npx tsx tests/verify.test.ts && npx tsx tests/verifySwipe.test.ts && npx tsx tests/verifyClick.test.ts && npx tsx tests/verifyGrips.test.ts && npx tsx tests/verifyStroke.test.ts && npx tsx tests/verifyOnFrame.test.ts && npx tsx tests/verifyTwoHand.test.ts && npx tsx tests/sdk.test.ts",
     "serve-https": "node scripts/serve-https.js"
   },
   "keywords": [
@@ -43,14 +41,14 @@
   ],
   "license": "MIT",
   "devDependencies": {
-    "@rollup/plugin-node-resolve": "^16.0.1",
-    "@rollup/plugin-typescript": "^12.1.2",
     "@types/node": "^24.10.1",
-    "rollup": "^4.44.1",
-    "rollup-plugin-dts": "^6.2.1",
+    "esbuild": "^0.28.1",
     "selfsigned": "^5.5.0",
     "tslib": "^2.8.1",
     "tsup": "^8.5.1",
     "typescript": "^5.9.3"
+  },
+  "overrides": {
+    "esbuild": "^0.28.1"
   }
 }

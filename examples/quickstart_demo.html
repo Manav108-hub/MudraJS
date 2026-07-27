@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>MudraJS — Quickstart Demo</title>
+    <style>
+      body {
+        margin: 0;
+        background: #0f172a;
+        color: #f8fafc;
+        font-family: system-ui, -apple-system, sans-serif;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 30px 20px;
+        min-height: 100vh;
+        box-sizing: border-box;
+      }
+      h1 {
+        font-size: 26px;
+        margin: 0 0 6px 0;
+        background: linear-gradient(to right, #38bdf8, #818cf8);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+      p.sub {
+        color: #94a3b8;
+        font-size: 14px;
+        margin: 0 0 20px 0;
+      }
+      .container {
+        display: flex;
+        gap: 20px;
+        max-width: 1000px;
+        width: 100%;
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+      .stage {
+        position: relative;
+        width: 480px;
+        height: 360px;
+        background: #1e293b;
+        border-radius: 12px;
+        overflow: hidden;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+      }
+      video, canvas {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transform: scaleX(-1);
+      }
+      .panel {
+        flex: 1;
+        min-width: 320px;
+        background: #1e293b;
+        border-radius: 12px;
+        padding: 20px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        display: flex;
+        flex-direction: column;
+      }
+      h3 {
+        margin-top: 0;
+        font-size: 16px;
+        color: #38bdf8;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        padding-bottom: 8px;
+      }
+      .badge {
+        display: inline-block;
+        padding: 8px 16px;
+        border-radius: 8px;
+        font-weight: 700;
+        font-size: 16px;
+        margin-bottom: 12px;
+        text-align: center;
+        background: rgba(255, 255, 255, 0.05);
+        color: #94a3b8;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+      }
+      .badge.active {
+        background: #38bdf8;
+        color: #0f172a;
+      }
+      .log-box {
+        flex: 1;
+        background: #090d16;
+        border-radius: 8px;
+        padding: 10px;
+        font-family: monospace;
+        font-size: 13px;
+        color: #4ade80;
+        overflow-y: auto;
+        max-height: 200px;
+      }
+    </style>
+    <!-- 1. MediaPipe Dependencies -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+    
+    <!-- 2. MudraJS Library Bundle -->
+    <script src="../gesture-sdk/dist/mudra.umd.js"></script>
+  </head>
+  <body>
+    <h1>MudraJS — Library Usage & Quickstart Demo</h1>
+    <p class="sub">Turns MediaPipe hand landmarks into clean, subscribable gesture events</p>
+
+    <div class="container">
+      <div class="stage">
+        <video id="webcam" autoplay playsinline></video>
+        <canvas id="canvas"></canvas>
+      </div>
+
+      <div class="panel">
+        <h3>Detected Gesture</h3>
+        <div id="gestureBadge" class="badge">No gesture yet</div>
+
+        <h3>Event Console Log</h3>
+        <div id="logBox" class="log-box">Initialized MudraJS SDK...</div>
+      </div>
+    </div>
+
+    <script>
+      const logBox = document.getElementById("logBox");
+      const gestureBadge = document.getElementById("gestureBadge");
+
+      function log(msg) {
+        const line = document.createElement("div");
+        line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+        logBox.appendChild(line);
+        logBox.scrollTop = logBox.scrollHeight;
+      }
+
+      // =====================================================================
+      // HOW TO USE MUDRAJS IN 3 EASY STEPS
+      // =====================================================================
+
+      // STEP 1: Register Custom Gestures (Optional)
+      // Custom Static Gesture: ThumbsUp pose (strict extension check)
+      Mudra.defaultRegistry.registerStaticGesture("ThumbsUp", (landmarks) => {
+        if (!landmarks || landmarks.length < 21) return { detected: false, confidence: 0 };
+        const thumbExtendedUp = landmarks[4].y < landmarks[3].y && landmarks[3].y < landmarks[2].y;
+        const thumbAboveIndexMcp = (landmarks[5].y - landmarks[4].y) > 0.08;
+        const indexCurled = landmarks[8].y > landmarks[5].y;
+        const middleCurled = landmarks[12].y > landmarks[9].y;
+        const ringCurled = landmarks[16].y > landmarks[13].y;
+        const pinkyCurled = landmarks[20].y > landmarks[17].y;
+
+        if (thumbExtendedUp && thumbAboveIndexMcp && indexCurled && middleCurled && ringCurled && pinkyCurled) {
+          return { detected: true, confidence: 0.95 };
+        }
+        return { detected: false, confidence: 0 };
+      });
+
+      // Custom Dynamic Gesture: FastSliceDown motion
+      Mudra.defaultRegistry.registerDynamicGesture("FastSliceDown", {
+        windowMs: 400,
+        cooldownMs: 600,
+        evaluate: (trajectory) => {
+          if (
+            trajectory.direction === "down" &&
+            trajectory.displacement.y > 0.25 &&
+            trajectory.speed >= 1.0 &&
+            trajectory.straightness >= 0.8
+          ) {
+            return { detected: true, confidence: Math.min(1.0, trajectory.speed / 1.5) };
+          }
+          return { detected: false, confidence: 0 };
+        },
+      });
+
+      // STEP 2: Create SDK Instance & Subscribe to Events
+      const sdk = new Mudra.GestureSDK();
+
+      // Built-in Static Gestures
+      sdk.on("OpenPalm", () => showGesture("✋ Open Palm"));
+      sdk.on("Fist", () => showGesture("✊ Fist"));
+      sdk.on("Point", () => showGesture("👈 Point"));
+      sdk.on("Pinch", () => showGesture("👌 Pinch"));
+      sdk.on("Peace Sign", () => showGesture("✌️ Peace Sign!"));
+      sdk.on("Shoot", () => showGesture("🔫 Shoot!"));
+
+      // Built-in Dynamic Gestures
+      // NOTE ON MIRRORED WEBCAM: Because front camera preview is mirrored (scaleX(-1)),
+      // raw camera "left" (x decreasing) corresponds to user's visual RIGHT on screen.
+      // We map raw SwipeLeft to visual "Swipe Right!" and raw SwipeRight to visual "Swipe Left!".
+      sdk.on("SwipeLeft", () => showGesture("👉 Swipe Right!"));
+      sdk.on("SwipeRight", () => showGesture("👈 Swipe Left!"));
+      sdk.on("Click", () => showGesture("🎯 Air Click!"));
+
+      // Custom Registered Gestures
+      sdk.on("ThumbsUp", () => showGesture("👍 Thumbs Up!"));
+      sdk.on("FastSliceDown", () => showGesture("⚔️ Fast Slice Down!"));
+
+      function showGesture(text) {
+        gestureBadge.textContent = text;
+        gestureBadge.classList.add("active");
+        log(`Event Fired: ${text}`);
+      }
+
+      sdk.on("gestureClear", () => {
+        gestureBadge.textContent = "No gesture";
+        gestureBadge.classList.remove("active");
+      });
+
+      // STEP 3: Connect Camera & Feed Landmarks into SDK
+      const videoEl = document.getElementById("webcam");
+      const canvasEl = document.getElementById("canvas");
+      const ctx = canvasEl.getContext("2d");
+
+      const hands = new Hands({
+        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`,
+      });
+
+      hands.setOptions({
+        maxNumHands: 1,
+        modelComplexity: 1,
+        minDetectionConfidence: 0.6,
+        minTrackingConfidence: 0.6,
+      });
+
+      hands.onResults((results) => {
+        canvasEl.width = videoEl.videoWidth || 480;
+        canvasEl.height = videoEl.videoHeight || 360;
+        ctx.save();
+        ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+
+        if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+          const landmarks = results.multiHandLandmarks[0];
+          const connections = window.HAND_CONNECTIONS || (typeof Hands !== "undefined" ? Hands.HAND_CONNECTIONS : []);
+          if (typeof window.drawConnectors === "function") {
+            window.drawConnectors(ctx, landmarks, connections, { color: "#38bdf8", lineWidth: 2 });
+          }
+          if (typeof window.drawLandmarks === "function") {
+            window.drawLandmarks(ctx, landmarks, { color: "#facc15", radius: 3 });
+          }
+
+          // PASS LANDMARKS INTO MUDRAJS SDK HERE:
+          sdk.processFrame(landmarks, Date.now());
+        } else {
+          sdk.processFrame(null, Date.now());
+        }
+        ctx.restore();
+      });
+
+      const camera = new Camera(videoEl, {
+        onFrame: async () => await hands.send({ image: videoEl }),
+        width: 480,
+        height: 360,
+      });
+      camera.start();
+    </script>
+  </body>
+</html>

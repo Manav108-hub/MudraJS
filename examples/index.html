@@ -2,12 +2,53 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <title>Gesture SDK — Live Demo</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MudraJS — Live Demo</title>
+
+    <!-- MediaPipe Hands & Camera Utils -->
+    <script
+      src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"
+      crossorigin="anonymous"
+    ></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"
+      crossorigin="anonymous"
+    ></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"
+      crossorigin="anonymous"
+    ></script>
+
+    <!-- MudraJS UMD Bundle -->
+    <script src="../gesture-sdk/dist/mudra.umd.js"></script>
+    <script>
+      // Fallback script path for hosting environments
+      if (!window.Mudra) {
+        document.write('<script src="/dist/mudra.umd.js"><\/script>');
+        document.write('<script src="./dist/mudra.umd.js"><\/script>');
+      }
+    </script>
+
     <style>
+      :root {
+        --bg-main: #0f172a;
+        --card-bg: #1e293b;
+        --accent: #38bdf8;
+        --accent-glow: rgba(56, 189, 248, 0.15);
+        --text-primary: #f8fafc;
+        --text-secondary: #94a3b8;
+        --border-color: rgba(255, 255, 255, 0.1);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
       body {
         margin: 0;
+        padding: 0;
         background: linear-gradient(135deg, #0f172a 0%, #020617 100%);
-        color: #f8fafc;
+        color: var(--text-primary);
         font-family:
           system-ui,
           -apple-system,
@@ -15,31 +56,31 @@
           "Segoe UI",
           Roboto,
           sans-serif;
+        min-height: 100vh;
         display: flex;
         flex-direction: column;
         align-items: center;
-        padding: 40px 20px;
-        min-height: 100vh;
-        box-sizing: border-box;
+        padding: 24px 16px;
       }
+
       h1 {
         font-size: 28px;
         font-weight: 800;
-        margin-top: 0;
-        margin-bottom: 8px;
+        margin: 0 0 6px 0;
         background: linear-gradient(to right, #38bdf8, #818cf8);
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
       }
+
       p.sub {
-        color: #94a3b8;
-        margin-top: 0;
-        margin-bottom: 24px;
+        color: var(--text-secondary);
+        margin: 0 0 20px 0;
         font-size: 15px;
         text-align: center;
-        max-width: 500px;
+        max-width: 540px;
         line-height: 1.5;
       }
+
       .stage {
         position: relative;
         width: 640px;
@@ -50,8 +91,10 @@
         box-shadow:
           0 20px 25px -5px rgba(0, 0, 0, 0.5),
           0 8px 10px -6px rgba(0, 0, 0, 0.5);
-        border: 1px solid rgba(255, 255, 255, 0.1);
+        border: 1px solid var(--border-color);
+        background: #000;
       }
+
       video,
       canvas {
         position: absolute;
@@ -62,20 +105,23 @@
         object-fit: cover;
         transition: transform 0.3s ease;
       }
+
       .stage.mirror video,
       .stage.mirror canvas {
         transform: scaleX(-1);
       }
+
       .controls {
         margin-top: 16px;
         display: flex;
         justify-content: center;
         gap: 12px;
       }
+
       .btn {
         background: rgba(255, 255, 255, 0.05);
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        color: #f8fafc;
+        border: 1px solid var(--border-color);
+        color: var(--text-primary);
         padding: 10px 20px;
         border-radius: 9999px;
         font-size: 14px;
@@ -85,88 +131,131 @@
         display: flex;
         align-items: center;
         gap: 8px;
-        box-shadow:
-          0 4px 6px -1px rgba(0, 0, 0, 0.1),
-          0 2px 4px -1px rgba(0, 0, 0, 0.06);
         backdrop-filter: blur(8px);
         -webkit-backdrop-filter: blur(8px);
       }
+
       .btn:hover {
         background: rgba(255, 255, 255, 0.1);
         border-color: rgba(255, 255, 255, 0.2);
         transform: translateY(-1px);
-        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.2);
       }
-      .btn:active {
-        transform: translateY(0);
+
+      .badge-container {
+        display: flex;
+        gap: 12px;
+        margin-top: 20px;
+        flex-wrap: wrap;
+        justify-content: center;
+        max-width: 640px;
+        width: 95vw;
       }
+
       .gesture-badge {
-        margin-top: 24px;
-        font-size: 24px;
+        font-size: 18px;
         font-weight: 700;
-        padding: 12px 24px;
+        padding: 10px 20px;
         border-radius: 9999px;
-        min-width: 280px;
         text-align: center;
         letter-spacing: 0.5px;
-        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        transition: all 0.3s ease;
         background: rgba(255, 255, 255, 0.03);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        box-shadow: 0 4px 30px rgba(0, 0, 0, 0.2);
+        border: 1px solid var(--border-color);
         backdrop-filter: blur(8px);
         -webkit-backdrop-filter: blur(8px);
+        color: var(--text-secondary);
+        flex: 1;
+        min-width: 180px;
       }
-      .gesture-badge.OpenPalm {
-        color: #4ade80;
-        background: rgba(74, 222, 128, 0.12);
-        border-color: rgba(74, 222, 128, 0.3);
-        box-shadow: 0 0 20px rgba(74, 222, 128, 0.15);
-        transform: scale(1.05);
-      }
-      .gesture-badge.Fist {
-        color: #f87171;
-        background: rgba(248, 113, 113, 0.12);
-        border-color: rgba(248, 113, 113, 0.3);
-        box-shadow: 0 0 20px rgba(248, 113, 113, 0.15);
-        transform: scale(1.05);
-      }
-      .gesture-badge.SwipeLeft {
+
+      .gesture-badge.active {
         color: #38bdf8;
         background: rgba(56, 189, 248, 0.12);
         border-color: rgba(56, 189, 248, 0.3);
-        box-shadow: 0 0 20px rgba(56, 189, 248, 0.15);
+        box-shadow: 0 0 20px rgba(56, 189, 248, 0.2);
         transform: scale(1.05);
       }
-      .gesture-badge.SwipeRight {
+
+      .gesture-badge.dynamic-active {
         color: #a78bfa;
         background: rgba(167, 139, 250, 0.12);
         border-color: rgba(167, 139, 250, 0.3);
-        box-shadow: 0 0 20px rgba(167, 139, 250, 0.15);
+        box-shadow: 0 0 20px rgba(167, 139, 250, 0.2);
         transform: scale(1.05);
       }
-      .gesture-badge.none {
-        color: #94a3b8;
-        font-weight: 500;
-        font-size: 18px;
+
+      .gesture-badge.twohand-active {
+        color: #f43f5e;
+        background: rgba(244, 63, 94, 0.12);
+        border-color: rgba(244, 63, 94, 0.3);
+        box-shadow: 0 0 20px rgba(244, 63, 94, 0.2);
+        transform: scale(1.05);
+      }
+
+      .telemetry-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 16px;
+        width: 640px;
+        max-width: 95vw;
+        margin-top: 20px;
+      }
+
+      .telemetry-card {
+        background: rgba(15, 23, 42, 0.6);
+        border: 1px solid var(--border-color);
+        padding: 16px;
+        border-radius: 12px;
+        backdrop-filter: blur(8px);
+        text-align: left;
+      }
+
+      .telemetry-card h3 {
+        margin: 0 0 10px 0;
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: var(--text-secondary);
+      }
+
+      .telemetry-val {
+        font-size: 16px;
+        font-weight: 700;
+        color: #f1f5f9;
+        font-family: ui-monospace, SFMono-Regular, monospace;
+      }
+
+      .depth-bar-container {
+        width: 100%;
+        height: 6px;
+        background: rgba(255, 255, 255, 0.1);
+        border-radius: 3px;
+        margin-top: 8px;
+        overflow: hidden;
+      }
+
+      .depth-bar {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(to right, #38bdf8, #818cf8);
+        transition: width 0.05s ease;
       }
 
       #debug {
-        margin-top: 24px;
-        font-size: 13px;
+        margin-top: 20px;
+        font-size: 12px;
         color: #cbd5e1;
-        font-family:
-          ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
         white-space: pre;
         background: rgba(15, 23, 42, 0.6);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        padding: 16px 20px;
+        border: 1px solid var(--border-color);
+        padding: 14px 18px;
         border-radius: 12px;
         width: 640px;
         max-width: 95vw;
-        box-sizing: border-box;
         backdrop-filter: blur(8px);
-        -webkit-backdrop-filter: blur(8px);
       }
+
       #status {
         font-size: 13px;
         color: #f59e0b;
@@ -175,152 +264,230 @@
     </style>
   </head>
   <body>
-    <h1>Gesture SDK — Live Demo</h1>
+    <h1>MudraJS — Live Gesture Demo</h1>
     <p class="sub">
-      Using GestureSDK to detect OpenPalm, Fist, SwipeLeft, and SwipeRight.
-      Allow camera access.
+      Real-time static pose, dynamic motion, and two-hand gesture recognition.
+      Allow camera access to begin.
     </p>
 
     <div class="stage mirror">
-      <video id="inputVideo" playsinline></video>
+      <video id="inputVideo" playsinline autoplay muted></video>
       <canvas id="overlay" width="640" height="480"></canvas>
     </div>
 
     <div class="controls">
       <button id="toggleCamBtn" class="btn">
-        <svg
-          style="width: 16px; height: 16px; fill: currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path
-            d="M20 4h-3.17L15 2H9L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-8 13c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"
-          />
+        <svg style="width: 16px; height: 16px; fill: currentColor" viewBox="0 0 24 24">
+          <path d="M20 4h-3.17L15 2H9L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-8 13c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/>
         </svg>
-        Switch to Back Camera
+        Switch Camera
       </button>
     </div>
 
-    <div id="gestureLabel" class="gesture-badge none">No hand detected</div>
-    <div id="dynamicLabel" class="gesture-badge none">No dynamic gesture</div>
+    <div class="badge-container">
+      <div id="gestureLabelRight" class="gesture-badge">Right: No hand</div>
+      <div id="gestureLabelLeft" class="gesture-badge" style="display: none;">Left: No hand</div>
+      <div id="dynamicLabel" class="gesture-badge">No dynamic gesture</div>
+    </div>
+
+    <div class="telemetry-grid">
+      <div class="telemetry-card">
+        <h3>Live Grip & Angle</h3>
+        <div id="telemetryGrip" class="telemetry-val">Grip: None</div>
+        <div id="telemetryAngle" class="telemetry-val" style="margin-top: 6px; font-size: 13px; color: #94a3b8;">Angle: 0.0°</div>
+      </div>
+      <div class="telemetry-card">
+        <h3>Z-Depth & Velocity</h3>
+        <div id="telemetryDepth" class="telemetry-val">Depth: 0.00</div>
+        <div class="depth-bar-container">
+          <div id="depthBar" class="depth-bar"></div>
+        </div>
+        <div id="telemetryVelocity" class="telemetry-val" style="margin-top: 6px; font-size: 13px; color: #94a3b8;">Vel: 0.00 u/s</div>
+      </div>
+      <div class="telemetry-card" id="coordCard" style="grid-column: span 2; display: none;">
+        <h3>Two-Hand Coordination</h3>
+        <div id="telemetryCoord" class="telemetry-val">Waiting for both hands…</div>
+      </div>
+    </div>
+
     <div id="status"></div>
     <div id="debug"></div>
 
-    <!-- MediaPipe Hands -->
-    <script
-      src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"
-      crossorigin="anonymous"
-    ></script>
-    <script
-      src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"
-      crossorigin="anonymous"
-    ></script>
-    <script
-      src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"
-      crossorigin="anonymous"
-    ></script>
-    <!-- Mudra Library -->
-    <script src="../dist/mudra.umd.js"></script>
-
     <script>
-      // =================================================================
-      // App — uses GestureSDK just like a consumer would
-      // =================================================================
       const videoEl = document.getElementById("inputVideo");
       const canvasEl = document.getElementById("overlay");
       const ctx = canvasEl.getContext("2d");
-      const labelEl = document.getElementById("gestureLabel");
+      const labelRight = document.getElementById("gestureLabelRight");
+      const labelLeft = document.getElementById("gestureLabelLeft");
       const dynamicLabelEl = document.getElementById("dynamicLabel");
       const debugEl = document.getElementById("debug");
       const statusEl = document.getElementById("status");
       const stageEl = document.querySelector(".stage");
       const toggleCamBtn = document.getElementById("toggleCamBtn");
 
+      const telemetryGrip = document.getElementById("telemetryGrip");
+      const telemetryAngle = document.getElementById("telemetryAngle");
+      const telemetryDepth = document.getElementById("telemetryDepth");
+      const depthBar = document.getElementById("depthBar");
+      const telemetryVelocity = document.getElementById("telemetryVelocity");
+      const coordCard = document.getElementById("coordCard");
+      const telemetryCoord = document.getElementById("telemetryCoord");
+
       let currentFacingMode = "user";
       let cameraInstance = null;
-      let swipeTimeout = null;
+      let dynamicTimeout = null;
 
-      // --- Constants and helpers for debug display ---
-      const CURL_THRESH = 100;
-      const EXTEND_THRESH = 160;
-      const THUMB_RATIO = 0.65;
-
-      const FINGER_JOINTS = {
-        index: [5, 6, 8],
-        middle: [9, 10, 12],
-        ring: [13, 14, 16],
-        pinky: [17, 18, 20],
-      };
-
-      function fingerAngle(lm, finger) {
-        const joints = FINGER_JOINTS[finger];
-        if (!joints) return 0;
-        const [mcp, pip, tip] = joints;
-        return Mudra.angleAt(lm[mcp], lm[pip], lm[tip]);
-      }
-
-      function thumbExtendRatio(lm) {
-        const size = Mudra.palmSize(lm);
-        if (size === 0) return 0;
-        return Mudra.distance(lm[4], lm[5]) / size; // THUMB_TIP -> INDEX_MCP
-      }
-
-      // --- Create SDK instance ---
+      // --- Initialize GestureSDK with two-hand support ---
       const sdk = new Mudra.GestureSDK({
-        bufferWindowMs: 600, // Customize your rolling buffer window here (ms)
-        cooldownMs: 700,      // Customize your cooldown window here (ms)
+        bufferWindowMs: 600,
+        cooldownMs: 350,
+        twoHanded: true,
+        strokeConfig: {
+          requiredGrip: "PincerGrip",
+          minDistance: 0.15,
+          minSpeed: 0.4,
+          minStraightness: 0.70
+        }
       });
 
-      // --- Subscribe to gesture events ---
-      sdk.on("OpenPalm", (e) => {
-        labelEl.textContent = "Open Palm Detected";
-        labelEl.className = "gesture-badge OpenPalm";
+      // --- Custom Gesture Registrations ---
+      Mudra.defaultRegistry.registerStaticGesture("ThumbsUp", (landmarks) => {
+        if (!landmarks || landmarks.length < 21) return { detected: false, confidence: 0 };
+        const thumbUp = landmarks[4].y < landmarks[2].y;
+        const indexCurled = landmarks[8].y > landmarks[5].y;
+        const middleCurled = landmarks[12].y > landmarks[9].y;
+        if (thumbUp && indexCurled && middleCurled) {
+          return { detected: true, confidence: 0.95 };
+        }
+        return { detected: false, confidence: 0 };
       });
 
-      sdk.on("Fist", (e) => {
-        labelEl.textContent = "Fist Detected";
-        labelEl.className = "gesture-badge Fist";
+      Mudra.defaultRegistry.registerTwoHandGesture("DoubleHighFive", {
+        cooldownMs: 1000,
+        evaluate: (buffer) => {
+          const frames = buffer.getFrames();
+          const both = frames.filter((f) => f.left && f.right);
+          if (both.length < 3) return { detected: false, confidence: 0 };
+
+          const latest = both[both.length - 1];
+          const leftPalmOpen = Mudra.isOpenPalm(latest.left.landmarks).detected;
+          const rightPalmOpen = Mudra.isOpenPalm(latest.right.landmarks).detected;
+
+          if (leftPalmOpen && rightPalmOpen) {
+            const leftWrist = latest.left.landmarks[0];
+            const rightWrist = latest.right.landmarks[0];
+            const handDistance = Mudra.distance(leftWrist, rightWrist);
+            if (handDistance > 0.25) {
+              return { detected: true, confidence: 0.9 };
+            }
+          }
+          return { detected: false, confidence: 0 };
+        }
       });
+
+      // --- Static Gesture Subscriptions ---
+      function updateStaticBadge(e, name) {
+        const target = e.handedness === "Left" ? labelLeft : labelRight;
+        target.style.display = "";
+        target.textContent = `${e.handedness || 'Hand'}: ${name}`;
+        target.className = "gesture-badge active";
+      }
+
+      sdk.on("OpenPalm", (e) => updateStaticBadge(e, "Open Palm ✋"));
+      sdk.on("Fist", (e) => updateStaticBadge(e, "Fist ✊"));
+      sdk.on("Peace Sign", (e) => updateStaticBadge(e, "Peace Sign ✌️"));
+      sdk.on("Shoot", (e) => updateStaticBadge(e, "Shoot 🔫"));
+      sdk.on("Point", (e) => updateStaticBadge(e, "Point 👈"));
+      sdk.on("Pinch", (e) => updateStaticBadge(e, "Pinch 👌"));
+      sdk.on("PincerGrip", (e) => updateStaticBadge(e, "Pincer Grip 🤏"));
+      sdk.on("ThreeFingerGrip", (e) => updateStaticBadge(e, "3-Finger Grip"));
+      sdk.on("ThumbsUp", (e) => updateStaticBadge(e, "Thumbs Up 👍"));
+
+      sdk.on("gestureClear", () => {
+        labelRight.textContent = "Right: No pose";
+        labelRight.className = "gesture-badge";
+        labelLeft.textContent = "Left: No pose";
+        labelLeft.className = "gesture-badge";
+      });
+
+      // --- Dynamic & Two-Hand Gesture Subscriptions ---
+      function triggerDynamicBadge(text, isTwoHand = false) {
+        dynamicLabelEl.textContent = text;
+        dynamicLabelEl.className = isTwoHand ? "gesture-badge twohand-active" : "gesture-badge dynamic-active";
+        if (dynamicTimeout) clearTimeout(dynamicTimeout);
+        dynamicTimeout = setTimeout(() => {
+          dynamicLabelEl.textContent = "No dynamic gesture";
+          dynamicLabelEl.className = "gesture-badge";
+        }, 1200);
+      }
+
+      sdk.on("Click", () => triggerDynamicBadge("Air Click! 👆"));
+      sdk.on("Clap", () => triggerDynamicBadge("Clap! 👏", true));
+      sdk.on("Stretch", () => triggerDynamicBadge("Stretch! 👐", true));
+      sdk.on("Compress", () => triggerDynamicBadge("Compress! 🤏", true));
+      sdk.on("DoubleHighFive", () => triggerDynamicBadge("Double High-Five! 🙌", true));
 
       sdk.on("gesture", (e) => {
         if (e.gesture === "SwipeLeft" || e.gesture === "SwipeRight") {
           let displayGesture = e.gesture;
-          // Flip for mirrored front camera
           if (currentFacingMode === "user") {
             displayGesture = displayGesture === "SwipeLeft" ? "SwipeRight" : "SwipeLeft";
           }
-          dynamicLabelEl.textContent = displayGesture === "SwipeLeft" ? "Swipe Left!" : "Swipe Right!";
-          dynamicLabelEl.className = "gesture-badge " + displayGesture;
+          triggerDynamicBadge(displayGesture === "SwipeLeft" ? "Swipe Left! 👈" : "Swipe Right! 👉");
+        } else if (e.gesture === "strokeStart" || e.gesture === "strokeComplete") {
+          triggerDynamicBadge(`Stroke [${e.direction}] ${e.gesture === "strokeComplete" ? "✓" : "..."}`);
+        }
+      });
 
-          if (swipeTimeout) clearTimeout(swipeTimeout);
-          swipeTimeout = setTimeout(() => {
-            dynamicLabelEl.textContent = "No dynamic gesture";
-            dynamicLabelEl.className = "gesture-badge none";
-          }, 1000);
+      // --- Per-frame Continuous Telemetry ---
+      sdk.onFrame((f) => {
+        if (f.handedness === "Right") {
+          telemetryGrip.textContent = `Grip: ${f.gripType || "None"}`;
+          telemetryAngle.textContent = `Angle: ${f.toolAngle.toFixed(1)}°`;
+          telemetryDepth.textContent = `Depth: ${f.depth.toFixed(2)}`;
+          const pct = Math.max(0, Math.min(100, (f.depth / 0.12) * 100));
+          depthBar.style.width = `${pct}%`;
+          telemetryVelocity.textContent = `Vel: ${f.velocity.toFixed(2)} u/s`;
+        }
+
+        if (f.coordination) {
+          coordCard.style.display = "";
+          const dist = f.coordination.interHandDistance.toFixed(2);
+          const steady = f.coordination.stabilizingHandSteady ? "✅ Steady" : "⚠️ Moving";
+          telemetryCoord.textContent = `Dist: ${dist}  |  Stabilizing: ${steady}`;
+        } else {
+          coordCard.style.display = "none";
         }
       });
 
       sdk.on("handLost", () => {
-        labelEl.textContent = "No hand detected";
-        labelEl.className = "gesture-badge none";
+        labelRight.textContent = "Right: No hand";
+        labelRight.className = "gesture-badge";
+        labelLeft.style.display = "none";
         dynamicLabelEl.textContent = "No dynamic gesture";
-        dynamicLabelEl.className = "gesture-badge none";
+        dynamicLabelEl.className = "gesture-badge";
+        telemetryGrip.textContent = "Grip: None";
+        telemetryAngle.textContent = "Angle: 0.0°";
+        telemetryDepth.textContent = "Depth: 0.00";
+        depthBar.style.width = "0%";
+        telemetryVelocity.textContent = "Vel: 0.00 u/s";
+        coordCard.style.display = "none";
         debugEl.textContent = "";
       });
 
-      // --- MediaPipe wiring (feeds frames into SDK) ---
+      // --- MediaPipe Hands Setup ---
       const hands = new Hands({
-        locateFile: (file) =>
-          `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`,
+        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`,
       });
+
       hands.setOptions({
-        maxNumHands: 1,
+        maxNumHands: 2,
         modelComplexity: 1,
         minDetectionConfidence: 0.6,
         minTrackingConfidence: 0.6,
       });
 
       hands.onResults((results) => {
-        // Adjust canvas dimensions to match video stream if they don't match
         if (videoEl.videoWidth && videoEl.videoHeight && (canvasEl.width !== videoEl.videoWidth || canvasEl.height !== videoEl.videoHeight)) {
           canvasEl.width = videoEl.videoWidth;
           canvasEl.height = videoEl.videoHeight;
@@ -330,51 +497,52 @@
         ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
 
         if (!results.multiHandLandmarks || results.multiHandLandmarks.length === 0) {
-          // Tell SDK no hand this frame
-          sdk.processFrame(null, Date.now());
+          sdk.processTwoHandFrame({ left: null, right: null, timestamp: Date.now() });
           ctx.restore();
           return;
         }
 
-        const lm = results.multiHandLandmarks[0];
-
-        // Draw skeleton
         const handConnections = window.HAND_CONNECTIONS || (typeof Hands !== "undefined" ? Hands.HAND_CONNECTIONS : []);
-        window.drawConnectors(ctx, lm, handConnections, { color: "#4ade80", lineWidth: 2 });
-        window.drawLandmarks(ctx, lm, { color: "#facc15", lineWidth: 1, radius: 3 });
+        const handColors = ["#38bdf8", "#f43f5e"];
 
-        // Feed frame into SDK — this triggers all the event callbacks above
-        const handedness = results.multiHandedness?.[0]?.label === "Left" ? "Left" : "Right";
-        const confidence = results.multiHandedness?.[0]?.score;
-        sdk.processFrame(lm, Date.now(), handedness, confidence);
+        for (let i = 0; i < results.multiHandLandmarks.length; i++) {
+          const lm = results.multiHandLandmarks[i];
+          window.drawConnectors(ctx, lm, handConnections, { color: handColors[i] || "#38bdf8", lineWidth: 2 });
+          window.drawLandmarks(ctx, lm, { color: "#facc15", lineWidth: 1, radius: 3 });
+        }
 
-        // Debug readout (uses raw functions for display)
-        const angles = ["index", "middle", "ring", "pinky"]
-          .map((f) => `${f.padEnd(6)} angle=${fingerAngle(lm, f).toFixed(1)}°`)
-          .join("\n");
-        const tRatio = thumbExtendRatio(lm).toFixed(2);
-        debugEl.textContent =
-          `thumb  ratio=${tRatio} (extend >${THUMB_RATIO})\n` +
-          angles +
-          `\n(extend >${EXTEND_THRESH}°, curl <${CURL_THRESH}°)`;
+        let left = null;
+        let right = null;
+        for (let i = 0; i < results.multiHandLandmarks.length; i++) {
+          const lm = results.multiHandLandmarks[i];
+          let label = results.multiHandedness?.[i]?.label;
+          const score = results.multiHandedness?.[i]?.score;
+
+          if (currentFacingMode === "user") {
+            label = label === "Left" ? "Right" : "Left";
+          }
+          if (label === "Left") left = { landmarks: lm, confidence: score };
+          else right = { landmarks: lm, confidence: score };
+        }
+
+        const now = Date.now();
+        sdk.processTwoHandFrame({ left, right, timestamp: now });
+
+        const debugLm = (right || left)?.landmarks;
+        if (debugLm) {
+          const liveVector = Mudra.extractFeatureVector(debugLm);
+          debugEl.textContent =
+            `Hands detected: ${results.multiHandLandmarks.length}\n` +
+            `Live 5D Feature Vector: [${liveVector.map((v) => v.toFixed(2)).join(", ")}]`;
+        }
 
         ctx.restore();
       });
 
-      // --- Camera ---
+      // --- Camera Controls ---
       async function startCamera() {
         if (cameraInstance) {
-          try { await cameraInstance.stop(); } catch (e) { console.warn(e); }
-        }
-        if (videoEl.srcObject) {
-          try {
-            const stream = videoEl.srcObject;
-            const tracks = stream.getTracks();
-            tracks.forEach((track) => track.stop());
-            videoEl.srcObject = null;
-          } catch (e) {
-            console.warn("Failed to stop camera tracks:", e);
-          }
+          try { await cameraInstance.stop(); } catch (e) {}
         }
 
         if (currentFacingMode === "user") {
@@ -389,7 +557,8 @@
           statusEl.textContent = "Starting camera...";
           cameraInstance = new Camera(videoEl, {
             onFrame: async () => { await hands.send({ image: videoEl }); },
-            width: 640, height: 480,
+            width: 640,
+            height: 480,
             facingMode: currentFacingMode,
           });
           await cameraInstance.start();

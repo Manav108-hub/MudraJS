@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>MudraJS — Syringe Insertion Demo</title>
+  <style>
+    body {
+      margin: 0;
+      background: linear-gradient(135deg, #0f172a 0%, #020617 100%);
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px;
+      min-height: 100vh;
+      box-sizing: border-box;
+    }
+    h1 {
+      font-size: 28px;
+      font-weight: 800;
+      margin-top: 0;
+      margin-bottom: 8px;
+      background: linear-gradient(to right, #38bdf8, #818cf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    p.sub {
+      color: #94a3b8;
+      margin-top: 0;
+      margin-bottom: 24px;
+      font-size: 15px;
+      text-align: center;
+      max-width: 620px;
+      line-height: 1.5;
+    }
+    .main-container {
+      display: flex;
+      gap: 24px;
+      width: 1020px;
+      max-width: 95vw;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .panel {
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      padding: 24px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+      box-sizing: border-box;
+    }
+    .left-panel {
+      flex: 1.2;
+      min-width: 480px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .right-panel {
+      flex: 0.8;
+      min-width: 340px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .stage {
+      position: relative;
+      width: 100%;
+      height: 380px;
+      background: rgba(0, 0, 0, 0.2);
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+    }
+    .status-badge {
+      font-size: 20px;
+      font-weight: 700;
+      padding: 10px 20px;
+      border-radius: 9999px;
+      text-align: center;
+      width: 80%;
+      margin-top: 16px;
+      transition: all 0.3s ease;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .status-badge.idle {
+      color: #94a3b8;
+    }
+    .status-badge.grip {
+      color: #d8b4fe;
+      background: rgba(216, 180, 254, 0.12);
+      border-color: rgba(216, 180, 254, 0.3);
+      box-shadow: 0 0 15px rgba(216, 180, 254, 0.1);
+    }
+    .status-badge.tracking {
+      color: #38bdf8;
+      background: rgba(56, 189, 248, 0.12);
+      border-color: rgba(56, 189, 248, 0.3);
+      box-shadow: 0 0 15px rgba(56, 189, 248, 0.1);
+      animation: pulse-blue 1.5s ease-in-out infinite;
+    }
+    .status-badge.complete {
+      color: #4ade80;
+      background: rgba(74, 222, 128, 0.15);
+      border-color: rgba(74, 222, 128, 0.4);
+      box-shadow: 0 0 20px rgba(74, 222, 128, 0.2);
+      transform: scale(1.05);
+    }
+    .status-badge.cancelled {
+      color: #f87171;
+      background: rgba(248, 113, 113, 0.12);
+      border-color: rgba(248, 113, 113, 0.3);
+      box-shadow: 0 0 15px rgba(248, 113, 113, 0.1);
+    }
+    @keyframes pulse-blue {
+      0%, 100% { box-shadow: 0 0 15px rgba(56, 189, 248, 0.1); }
+      50% { box-shadow: 0 0 25px rgba(56, 189, 248, 0.25); }
+    }
+    .card {
+      background: rgba(15, 23, 42, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      padding: 16px;
+      border-radius: 12px;
+      box-sizing: border-box;
+    }
+    .card h3 {
+      margin-top: 0;
+      margin-bottom: 12px;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #94a3b8;
+    }
+    .value {
+      font-size: 20px;
+      font-weight: 700;
+      font-family: ui-monospace, monospace;
+      color: #f1f5f9;
+    }
+
+    /* Progress bar */
+    .progress-container {
+      width: 100%;
+      height: 24px;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 12px;
+      overflow: hidden;
+      position: relative;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(to right, #38bdf8, #818cf8, #c084fc);
+      transition: width 0.08s ease;
+      border-radius: 12px;
+      position: relative;
+    }
+    .progress-fill.complete {
+      background: linear-gradient(to right, #4ade80, #2dd4bf);
+    }
+    .progress-label {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 12px;
+      font-weight: 700;
+      color: #f8fafc;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+      z-index: 1;
+    }
+
+    /* State machine indicator */
+    .state-indicator {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 8px;
+      font-size: 11px;
+      font-weight: bold;
+      color: #475569;
+    }
+    .state-indicator span.active {
+      color: #38bdf8;
+      text-shadow: 0 0 8px rgba(56, 189, 248, 0.5);
+    }
+    .state-indicator span.complete-state {
+      color: #4ade80;
+      text-shadow: 0 0 8px rgba(74, 222, 128, 0.5);
+    }
+    .state-indicator span.cancel-state {
+      color: #f87171;
+      text-shadow: 0 0 8px rgba(248, 113, 113, 0.5);
+    }
+
+    /* Event log */
+    .log-container {
+      height: 150px;
+      overflow-y: auto;
+      font-family: ui-monospace, monospace;
+      font-size: 12px;
+      color: #cbd5e1;
+      padding: 8px;
+      background: rgba(0, 0, 0, 0.2);
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    .log-item {
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .log-time { color: #64748b; }
+    .log-event { font-weight: 600; }
+    .log-event.progress { color: #38bdf8; }
+    .log-event.complete { color: #4ade80; }
+    .log-event.cancel { color: #f87171; }
+    .log-event.gripHeld { color: #d8b4fe; }
+    .log-event.gripLost { color: #fbbf24; }
+
+    .simulation-control {
+      margin-top: 16px;
+      font-size: 13px;
+      color: #64748b;
+      font-style: italic;
+    }
+
+    /* Scenario buttons */
+    .scenario-buttons {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 12px;
+    }
+    .scenario-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #e2e8f0;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .scenario-btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.2);
+      transform: translateY(-1px);
+    }
+    .scenario-btn.active {
+      background: rgba(56, 189, 248, 0.15);
+      border-color: rgba(56, 189, 248, 0.4);
+      color: #38bdf8;
+    }
+  </style>
+</head>
+<body>
+  <h1>MudraJS — Syringe Insertion Simulation</h1>
+  <p class="sub">
+    Demonstrates precision-grip detection, hand-relative forward motion tracking,
+    and continuous progress reporting. Choose a scenario to see how the state machine
+    reacts to different motion patterns.
+  </p>
+
+  <div class="scenario-buttons">
+    <button class="scenario-btn active" data-scenario="valid">✅ Valid Insertion</button>
+    <button class="scenario-btn" data-scenario="gripLost">🖐 Grip Release</button>
+    <button class="scenario-btn" data-scenario="reversal">↩ Reversal</button>
+    <button class="scenario-btn" data-scenario="jitter">〰 Jitter</button>
+  </div>
+
+  <div class="main-container" style="margin-top: 20px;">
+    <!-- Left panel: visual stage -->
+    <div class="panel left-panel">
+      <div class="stage">
+        <canvas id="skeletonCanvas" width="600" height="380"></canvas>
+      </div>
+      <div id="poseBadge" class="status-badge idle">Waiting…</div>
+      <div class="simulation-control" id="simPhase">Phase: Idle</div>
+    </div>
+
+    <!-- Right panel: telemetry and logs -->
+    <div class="panel right-panel">
+      <!-- State machine indicator -->
+      <div class="card">
+        <h3>Syringe Insertion State Machine</h3>
+        <div class="state-indicator" id="stateIndicator">
+          <span id="state-IDLE" class="active">IDLE</span>
+          <span>→</span>
+          <span id="state-GRIP_HELD">GRIP_HELD</span>
+          <span>→</span>
+          <span id="state-TRACKING">TRACKING</span>
+          <span>→</span>
+          <span id="state-COMPLETE">COMPLETE</span>
+        </div>
+      </div>
+
+      <!-- Progress bar -->
+      <div class="card">
+        <h3>Insertion Progress</h3>
+        <div class="progress-container">
+          <span class="progress-label" id="progressLabel">0%</span>
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <div style="display: flex; justify-content: space-between; margin-top: 8px; font-size: 11px; color: #64748b;">
+          <span>0%</span>
+          <span>Max depth: 0.25 units</span>
+          <span>100%</span>
+        </div>
+      </div>
+
+      <!-- Telemetry -->
+      <div class="card">
+        <h3>Live Telemetry</h3>
+        <div style="display: flex; flex-direction: column; gap: 6px;">
+          <div style="display: flex; justify-content: space-between;">
+            <span>Grip Detected:</span>
+            <span class="value" id="valGrip" style="font-size: 16px;">No</span>
+          </div>
+          <div style="display: flex; justify-content: space-between;">
+            <span>Forward Travel:</span>
+            <span class="value" id="valTravel" style="font-size: 16px;">0.000</span>
+          </div>
+          <div style="display: flex; justify-content: space-between;">
+            <span>Cancel Reason:</span>
+            <span class="value" id="valCancel" style="font-size: 16px; color: #94a3b8;">—</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Event log -->
+      <div class="card" style="flex: 1; display: flex; flex-direction: column;">
+        <h3>Event Log</h3>
+        <div class="log-container" id="logContainer">
+          <div style="color: #64748b;">Select a scenario above…</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Load Mudra bundle -->
+  <script src="../gesture-sdk/dist/mudra.umd.js"></script>
+  <script>
+    const canvas = document.getElementById("skeletonCanvas");
+    const ctx = canvas.getContext("2d");
+    const poseBadge = document.getElementById("poseBadge");
+    const simPhaseText = document.getElementById("simPhase");
+    const valGrip = document.getElementById("valGrip");
+    const valTravel = document.getElementById("valTravel");
+    const valCancel = document.getElementById("valCancel");
+    const progressFill = document.getElementById("progressFill");
+    const progressLabel = document.getElementById("progressLabel");
+    const logContainer = document.getElementById("logContainer");
+
+    // --- Logging ---
+    const logEntries = [];
+    function addLog(event, detail) {
+      const now = new Date();
+      const timeStr = now.toTimeString().split(" ")[0] + "." + String(now.getMilliseconds()).padStart(3, "0");
+      logEntries.unshift({ time: timeStr, name: event, detail });
+      if (logEntries.length > 30) logEntries.pop();
+      logContainer.innerHTML = logEntries.map(item => `
+        <div class="log-item">
+          <span class="log-time">[${item.time}]</span>
+          <span class="log-event ${item.name}">${item.name}</span>
+          <span style="color: #64748b;">${item.detail}</span>
+        </div>
+      `).join("");
+    }
+
+    // --- State indicator ---
+    function updateStateIndicator(state) {
+      const states = ["IDLE", "GRIP_HELD", "TRACKING", "COMPLETE"];
+      states.forEach(s => {
+        const el = document.getElementById(`state-${s}`);
+        el.className = s === state ? "active" : "";
+        if (s === state && s === "COMPLETE") el.className = "complete-state";
+      });
+    }
+
+    // --- Build precision grip hand ---
+    function buildPrecisionGripFrame(wristY, wristX) {
+      wristX = wristX || 0.5;
+      const lm = new Array(21).fill(null).map(() => ({ x: 0.5, y: 0.5, z: 0 }));
+
+      lm[0] = { x: wristX, y: wristY, z: 0 };
+
+      // Thumb: not extended, tip near index tip
+      lm[1] = { x: wristX - 0.05, y: wristY - 0.10, z: 0 };
+      lm[2] = { x: wristX - 0.07, y: wristY - 0.15, z: 0 };
+      lm[3] = { x: wristX - 0.04, y: wristY - 0.20, z: 0 };
+      lm[4] = { x: wristX - 0.08, y: wristY - 0.24, z: 0 };
+
+      // Index: partially bent ~90°
+      lm[5] = { x: wristX - 0.10, y: wristY - 0.15, z: 0 };
+      lm[6] = { x: wristX - 0.10, y: wristY - 0.25, z: 0 };
+      lm[7] = { x: wristX - 0.05, y: wristY - 0.25, z: 0 };
+      lm[8] = { x: wristX - 0.02, y: wristY - 0.24, z: 0 };
+
+      // Middle: curled
+      lm[9]  = { x: wristX, y: wristY - 0.25, z: 0 };
+      lm[10] = { x: wristX, y: wristY - 0.35, z: 0 };
+      lm[11] = { x: wristX + 0.038, y: wristY - 0.318, z: 0 };
+      lm[12] = { x: wristX + 0.077, y: wristY - 0.286, z: 0 };
+
+      // Ring: curled
+      lm[13] = { x: wristX + 0.10, y: wristY - 0.15, z: 0 };
+      lm[14] = { x: wristX + 0.10, y: wristY - 0.25, z: 0 };
+      lm[15] = { x: wristX + 0.138, y: wristY - 0.218, z: 0 };
+      lm[16] = { x: wristX + 0.177, y: wristY - 0.186, z: 0 };
+
+      // Pinky: curled
+      lm[17] = { x: wristX + 0.18, y: wristY - 0.15, z: 0 };
+      lm[18] = { x: wristX + 0.18, y: wristY - 0.25, z: 0 };
+      lm[19] = { x: wristX + 0.218, y: wristY - 0.218, z: 0 };
+      lm[20] = { x: wristX + 0.257, y: wristY - 0.186, z: 0 };
+
+      return lm;
+    }
+
+    function buildOpenPalmFrame(wristY, wristX) {
+      wristX = wristX || 0.5;
+      const lm = new Array(21).fill(null).map(() => ({ x: 0.5, y: 0.5, z: 0 }));
+      lm[0] = { x: wristX, y: wristY, z: 0 };
+
+      lm[1] = { x: wristX - 0.05, y: wristY - 0.10, z: 0 };
+      lm[2] = { x: wristX - 0.10, y: wristY - 0.15, z: 0 };
+      lm[3] = { x: wristX - 0.20, y: wristY - 0.22, z: 0 };
+      lm[4] = { x: wristX - 0.35, y: wristY - 0.25, z: 0 };
+
+      const fingers = [
+        { mcp: 5, pip: 6, dip: 7, tip: 8, xOff: -0.10 },
+        { mcp: 9, pip: 10, dip: 11, tip: 12, xOff: 0.0 },
+        { mcp: 13, pip: 14, dip: 15, tip: 16, xOff: 0.10 },
+        { mcp: 17, pip: 18, dip: 19, tip: 20, xOff: 0.18 },
+      ];
+      for (const f of fingers) {
+        lm[f.mcp] = { x: wristX + f.xOff, y: wristY - 0.15, z: 0 };
+        lm[f.pip] = { x: wristX + f.xOff, y: wristY - 0.25, z: 0 };
+        lm[f.dip] = { x: wristX + f.xOff, y: wristY - 0.33, z: 0 };
+        lm[f.tip] = { x: wristX + f.xOff, y: wristY - 0.40, z: 0 };
+      }
+      return lm;
+    }
+
+    // --- Skeleton drawing ---
+    // Finger groups: [startLandmark, ...chain] with colors
+    const FINGER_CHAINS = [
+      { name: "Thumb",  indices: [0, 1, 2, 3, 4],       color: "#c084fc" },
+      { name: "Index",  indices: [0, 5, 6, 7, 8],        color: "#38bdf8" },
+      { name: "Middle", indices: [0, 9, 10, 11, 12],      color: "#4ade80" },
+      { name: "Ring",   indices: [0, 13, 14, 15, 16],     color: "#fb923c" },
+      { name: "Pinky",  indices: [0, 17, 18, 19, 20],     color: "#f472b6" },
+    ];
+    const PALM_CONNECTIONS = [[5, 9], [9, 13], [13, 17]];
+
+    let currentHighlight = "none"; // "none" | "grip" | "tracking" | "complete" | "cancel"
+
+    /**
+     * Transforms normalized landmarks (0–1) into canvas-pixel coordinates,
+     * auto-scaling and centering so the hand fills ~70% of the stage.
+     */
+    function transformLandmarks(landmarks, w, h) {
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const pt of landmarks) {
+        if (pt.x < minX) minX = pt.x;
+        if (pt.x > maxX) maxX = pt.x;
+        if (pt.y < minY) minY = pt.y;
+        if (pt.y > maxY) maxY = pt.y;
+      }
+      const rangeX = maxX - minX || 0.01;
+      const rangeY = maxY - minY || 0.01;
+      const margin = 0.15; // 15% padding on each side
+      const usableW = w * (1 - 2 * margin);
+      const usableH = h * (1 - 2 * margin);
+      const scale = Math.min(usableW / rangeX, usableH / rangeY);
+      const cx = w / 2;
+      const cy = h / 2;
+      const midX = (minX + maxX) / 2;
+      const midY = (minY + maxY) / 2;
+
+      return landmarks.map(pt => ({
+        x: cx + (pt.x - midX) * scale,
+        y: cy + (pt.y - midY) * scale,
+      }));
+    }
+
+    function drawSkeleton(landmarks) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const w = canvas.width;
+      const h = canvas.height;
+      const pts = transformLandmarks(landmarks, w, h);
+
+      // --- Background grid for depth perception ---
+      ctx.strokeStyle = "rgba(255,255,255,0.03)";
+      ctx.lineWidth = 1;
+      for (let gx = 0; gx < w; gx += 40) {
+        ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke();
+      }
+      for (let gy = 0; gy < h; gy += 40) {
+        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke();
+      }
+
+      // --- Forward axis arrow during tracking ---
+      if (currentHighlight === "tracking") {
+        const wrist = pts[0];
+        const mMcp = pts[9];
+        const dx = mMcp.x - wrist.x;
+        const dy = mMcp.y - wrist.y;
+        const mag = Math.sqrt(dx * dx + dy * dy);
+        if (mag > 0) {
+          const nx = dx / mag, ny = dy / mag;
+          const arrowLen = 160;
+          const endX = wrist.x + nx * arrowLen;
+          const endY = wrist.y + ny * arrowLen;
+
+          // Dashed guide line
+          ctx.beginPath();
+          ctx.moveTo(wrist.x, wrist.y);
+          ctx.lineTo(endX, endY);
+          ctx.strokeStyle = "rgba(56, 189, 248, 0.15)";
+          ctx.lineWidth = 3;
+          ctx.setLineDash([8, 6]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Arrow head
+          const headLen = 12;
+          ctx.beginPath();
+          ctx.moveTo(endX, endY);
+          ctx.lineTo(endX - headLen * nx + headLen * 0.4 * ny, endY - headLen * ny - headLen * 0.4 * nx);
+          ctx.moveTo(endX, endY);
+          ctx.lineTo(endX - headLen * nx - headLen * 0.4 * ny, endY - headLen * ny + headLen * 0.4 * nx);
+          ctx.strokeStyle = "rgba(56, 189, 248, 0.3)";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          // "Forward" label
+          ctx.font = "11px system-ui, sans-serif";
+          ctx.fillStyle = "rgba(56, 189, 248, 0.4)";
+          ctx.fillText("forward →", endX + 8, endY + 4);
+        }
+      }
+
+      // --- Palm connections (knuckle bar) ---
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "rgba(255,255,255,0.15)";
+      PALM_CONNECTIONS.forEach(([a, b]) => {
+        ctx.beginPath();
+        ctx.moveTo(pts[a].x, pts[a].y);
+        ctx.lineTo(pts[b].x, pts[b].y);
+        ctx.stroke();
+      });
+
+      // --- Draw each finger chain with its color ---
+      FINGER_CHAINS.forEach(({ name, indices, color }) => {
+        const isThumbOrIndex = name === "Thumb" || name === "Index";
+        const isActive = currentHighlight === "grip" || currentHighlight === "tracking";
+        const lineAlpha = (isThumbOrIndex && isActive) ? 1.0 : 0.6;
+        const lineW = (isThumbOrIndex && isActive) ? 5 : 3;
+
+        for (let i = 1; i < indices.length; i++) {
+          const a = indices[i - 1];
+          const b = indices[i];
+          // Skip wrist-to-MCP for non-thumb (drawn as palm connections instead)
+          if (a === 0 && name !== "Thumb") {
+            ctx.beginPath();
+            ctx.moveTo(pts[0].x, pts[0].y);
+            ctx.lineTo(pts[b].x, pts[b].y);
+            ctx.strokeStyle = `rgba(255,255,255,0.08)`;
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            continue;
+          }
+
+          ctx.beginPath();
+          ctx.moveTo(pts[a].x, pts[a].y);
+          ctx.lineTo(pts[b].x, pts[b].y);
+          ctx.strokeStyle = color;
+          ctx.globalAlpha = lineAlpha;
+          ctx.lineWidth = lineW;
+          ctx.stroke();
+          ctx.globalAlpha = 1.0;
+        }
+      });
+
+      // --- Draw joints ---
+      landmarks.forEach((_, i) => {
+        const p = pts[i];
+        const isTip = (i === 4 || i === 8 || i === 12 || i === 16 || i === 20);
+        const isWrist = (i === 0);
+        const radius = isTip ? 8 : (isWrist ? 9 : 5);
+
+        // Determine color by finger
+        let fillColor = "#94a3b8"; // default grey
+        if (i >= 0 && i <= 4) fillColor = "#c084fc"; // thumb
+        if (i >= 5 && i <= 8) fillColor = "#38bdf8"; // index
+        if (i >= 9 && i <= 12) fillColor = "#4ade80"; // middle
+        if (i >= 13 && i <= 16) fillColor = "#fb923c"; // ring
+        if (i >= 17 && i <= 20) fillColor = "#f472b6"; // pinky
+        if (isWrist) fillColor = "#f8fafc";
+
+        // Glow for pinch points and wrist during active states
+        ctx.shadowBlur = 0;
+        if ((i === 4 || i === 8) && (currentHighlight === "grip" || currentHighlight === "tracking")) {
+          ctx.shadowBlur = 16;
+          ctx.shadowColor = currentHighlight === "tracking" ? "#38bdf8" : "#c084fc";
+          fillColor = currentHighlight === "tracking" ? "#38bdf8" : "#c084fc";
+        } else if (isWrist && currentHighlight === "tracking") {
+          ctx.shadowBlur = 10;
+          ctx.shadowColor = "#2dd4bf";
+          fillColor = "#2dd4bf";
+        }
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, radius, 0, 2 * Math.PI);
+        ctx.fillStyle = fillColor;
+        ctx.fill();
+
+        // White border on tips for visibility
+        if (isTip) {
+          ctx.strokeStyle = "rgba(255,255,255,0.4)";
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+        ctx.shadowBlur = 0;
+      });
+
+      // --- Labels ---
+      ctx.font = "bold 12px system-ui, sans-serif";
+      ctx.textAlign = "center";
+
+      // Wrist label
+      ctx.fillStyle = "rgba(248, 250, 252, 0.6)";
+      ctx.fillText("Wrist", pts[0].x, pts[0].y + 22);
+
+      // Thumb tip
+      ctx.fillStyle = "#c084fc";
+      ctx.fillText("Thumb", pts[4].x, pts[4].y - 14);
+
+      // Index tip
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillText("Index", pts[8].x, pts[8].y - 14);
+
+      // Pinch indicator — line between thumb tip and index tip
+      if (currentHighlight === "grip" || currentHighlight === "tracking") {
+        const tx = pts[4].x, ty = pts[4].y;
+        const ix = pts[8].x, iy = pts[8].y;
+        const midPx = (tx + ix) / 2;
+        const midPy = (ty + iy) / 2;
+
+        // Dashed pinch line
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(ix, iy);
+        ctx.strokeStyle = "rgba(250, 204, 21, 0.5)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 3]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // "Pinch!" badge
+        ctx.font = "bold 11px system-ui, sans-serif";
+        ctx.fillStyle = "#fbbf24";
+        ctx.fillText("✦ Pinch", midPx, midPy - 10);
+      }
+
+      // Curled finger labels
+      ctx.font = "10px system-ui, sans-serif";
+      ctx.fillStyle = "rgba(148, 163, 184, 0.5)";
+      const curledFingers = [
+        { tip: 12, name: "mid" },
+        { tip: 16, name: "ring" },
+        { tip: 20, name: "pinky" },
+      ];
+      if (currentHighlight === "grip" || currentHighlight === "tracking") {
+        curledFingers.forEach(({ tip, name }) => {
+          ctx.fillText("curled", pts[tip].x, pts[tip].y + 16);
+        });
+      }
+
+      ctx.textAlign = "start"; // reset
+    }
+
+    // --- Scenarios ---
+    const SCENARIOS = {
+      valid: {
+        label: "Valid Insertion",
+        // Format: [wristY, wristX, isGrip, phaseLabel]
+        // Forward = decreasing Y (toward top of screen)
+        frames: [
+          // Idle / open palm
+          ...Array(10).fill(null).map((_, i) => [0.80, 0.5, false, "Open Palm (idle)"]),
+          // Form grip (stationary)
+          ...Array(8).fill(null).map((_, i) => [0.80, 0.5, true, "Forming Precision Grip"]),
+          // Forward motion
+          ...[0.79, 0.78, 0.77, 0.76, 0.75, 0.74, 0.73, 0.72, 0.71, 0.70,
+              0.69, 0.68, 0.67, 0.66, 0.65, 0.64, 0.63, 0.62, 0.61, 0.60,
+              0.59, 0.58, 0.57, 0.56, 0.55].map(y => [y, 0.5, true, "Pushing Forward"]),
+          // Hold at depth
+          ...Array(10).fill(null).map(() => [0.55, 0.5, true, "Fully Inserted ✓"]),
+        ],
+      },
+      gripLost: {
+        label: "Grip Release",
+        frames: [
+          ...Array(8).fill(null).map(() => [0.80, 0.5, false, "Open Palm (idle)"]),
+          ...Array(8).fill(null).map(() => [0.80, 0.5, true, "Forming Precision Grip"]),
+          ...[0.79, 0.78, 0.77, 0.76, 0.75, 0.74, 0.73].map(y => [y, 0.5, true, "Pushing Forward"]),
+          // Grip breaks!
+          ...[0.72, 0.71, 0.70, 0.69, 0.68].map(y => [y, 0.5, false, "⚠ Grip Released!"]),
+          ...Array(8).fill(null).map(() => [0.68, 0.5, false, "Cancelled: gripLost"]),
+        ],
+      },
+      reversal: {
+        label: "Reversal",
+        frames: [
+          ...Array(8).fill(null).map(() => [0.80, 0.5, false, "Open Palm (idle)"]),
+          ...Array(8).fill(null).map(() => [0.80, 0.5, true, "Forming Precision Grip"]),
+          ...[0.79, 0.78, 0.77, 0.76, 0.75, 0.74, 0.73].map(y => [y, 0.5, true, "Pushing Forward"]),
+          // Reversal!
+          ...[0.74, 0.76, 0.78, 0.80, 0.82].map(y => [y, 0.5, true, "⚠ Reversing!"]),
+          ...Array(8).fill(null).map(() => [0.82, 0.5, true, "Cancelled: reversal"]),
+        ],
+      },
+      jitter: {
+        label: "Jitter",
+        frames: [
+          ...Array(8).fill(null).map(() => [0.80, 0.5, false, "Open Palm (idle)"]),
+          ...Array(8).fill(null).map(() => [0.80, 0.5, true, "Forming Precision Grip"]),
+          // Jittery lateral oscillation during forward motion
+          [0.79, 0.55, true, "Forward + Jitter"],
+          [0.78, 0.40, true, "Forward + Jitter"],
+          [0.77, 0.60, true, "Forward + Jitter"],
+          [0.76, 0.35, true, "Forward + Jitter"],
+          [0.75, 0.65, true, "Forward + Jitter"],
+          [0.74, 0.35, true, "Forward + Jitter"],
+          [0.73, 0.60, true, "Forward + Jitter"],
+          [0.72, 0.40, true, "⚠ Straightness too low!"],
+          [0.71, 0.60, true, "⚠ Straightness too low!"],
+          [0.70, 0.35, true, "⚠ Straightness too low!"],
+          ...Array(8).fill(null).map(() => [0.70, 0.5, true, "Cancelled: jitter"]),
+        ],
+      },
+    };
+
+    // --- State ---
+    let currentScenario = "valid";
+    let frameIndex = 0;
+    let machine = null;
+    let simRunning = false;
+    let simInterval = null;
+
+    function resetSimulation() {
+      if (simInterval) clearInterval(simInterval);
+      frameIndex = 0;
+      logEntries.length = 0;
+      logContainer.innerHTML = '<div style="color: #64748b;">Starting simulation…</div>';
+      valGrip.textContent = "No";
+      valGrip.style.color = "#94a3b8";
+      valTravel.textContent = "0.000";
+      valCancel.textContent = "—";
+      valCancel.style.color = "#94a3b8";
+      progressFill.style.width = "0%";
+      progressFill.className = "progress-fill";
+      progressLabel.textContent = "0%";
+      poseBadge.textContent = "Waiting…";
+      poseBadge.className = "status-badge idle";
+      updateStateIndicator("IDLE");
+      currentHighlight = "none";
+
+      machine = new Mudra.SyringeInsertionStateMachine(
+        {
+          gripHoldFrames: 5,
+          maxInsertionDepth: 0.25,
+          minStraightness: 0.82,
+          minSpeed: 0.05,
+          maxSpeed: 5.0,
+        },
+        {
+          onProgress: (p) => {
+            const pct = Math.min(100, p * 100);
+            progressFill.style.width = `${pct}%`;
+            progressLabel.textContent = `${pct.toFixed(0)}%`;
+            valTravel.textContent = (p * 0.25).toFixed(3);
+
+            if (p < 1.0) {
+              poseBadge.textContent = `Inserting… ${pct.toFixed(0)}%`;
+              poseBadge.className = "status-badge tracking";
+              currentHighlight = "tracking";
+              updateStateIndicator("TRACKING");
+            }
+
+            addLog("progress", `${pct.toFixed(1)}%`);
+          },
+          onComplete: () => {
+            progressFill.style.width = "100%";
+            progressFill.className = "progress-fill complete";
+            progressLabel.textContent = "100%";
+            poseBadge.textContent = "✓ Insertion Complete!";
+            poseBadge.className = "status-badge complete";
+            currentHighlight = "complete";
+            updateStateIndicator("COMPLETE");
+            addLog("complete", "progress = 1.0");
+          },
+          onCancel: (reason) => {
+            valCancel.textContent = reason;
+            valCancel.style.color = "#f87171";
+            poseBadge.textContent = `✗ Cancelled: ${reason}`;
+            poseBadge.className = "status-badge cancelled";
+            currentHighlight = "cancel";
+
+            // Show cancel in state indicator
+            ["IDLE", "GRIP_HELD", "TRACKING", "COMPLETE"].forEach(s => {
+              document.getElementById(`state-${s}`).className = "";
+            });
+            document.getElementById("state-IDLE").className = "cancel-state";
+
+            addLog("cancel", reason);
+          },
+        },
+      );
+
+      runSimulation();
+    }
+
+    function runSimulation() {
+      const scenario = SCENARIOS[currentScenario];
+      const FPS = 20;
+
+      simInterval = setInterval(() => {
+        if (frameIndex >= scenario.frames.length) {
+          clearInterval(simInterval);
+          simPhaseText.textContent = "Phase: Simulation Complete";
+          return;
+        }
+
+        const [wristY, wristX, isGrip, phase] = scenario.frames[frameIndex];
+        simPhaseText.textContent = `Phase: ${phase}`;
+
+        const landmarks = isGrip
+          ? buildPrecisionGripFrame(wristY, wristX)
+          : buildOpenPalmFrame(wristY, wristX);
+
+        // Update grip indicator
+        const gripActive = Mudra.isPrecisionGrip(landmarks);
+        valGrip.textContent = gripActive ? "Yes ✓" : "No";
+        valGrip.style.color = gripActive ? "#4ade80" : "#94a3b8";
+
+        if (gripActive && currentHighlight === "none") {
+          poseBadge.textContent = "Precision Grip";
+          poseBadge.className = "status-badge grip";
+          currentHighlight = "grip";
+          updateStateIndicator("GRIP_HELD");
+        }
+        if (!gripActive && machine.getState() === "IDLE" && currentHighlight !== "cancel" && currentHighlight !== "complete") {
+          poseBadge.textContent = "Open Palm";
+          poseBadge.className = "status-badge idle";
+          currentHighlight = "none";
+          updateStateIndicator("IDLE");
+        }
+
+        const frame = { landmarks, timestamp: frameIndex * (1000/FPS), handedness: "Right" };
+        machine.processFrame(frame);
+
+        drawSkeleton(landmarks);
+        frameIndex++;
+      }, 1000/FPS);
+    }
+
+    // --- Scenario buttons ---
+    document.querySelectorAll(".scenario-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".scenario-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentScenario = btn.dataset.scenario;
+        resetSimulation();
+      });
+    });
+
+    // Start default scenario
+    resetSimulation();
+  </script>
+</body>
+</html>

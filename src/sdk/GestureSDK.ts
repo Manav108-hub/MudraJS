@@ -1,30 +1,38 @@
 import {
   Landmark,
-  HandFrame,
-  GestureEvent,
+  FrameFeatures,
+  TwoHandFrame,
+  HandCoordination,
   GestureSDKOptions,
-  StaticGestureName,
-  GestureName,
+  GestureEvent,
+  LANDMARK,
 } from "../types";
-import { classifyStaticGesture } from "../gestures/static";
-import { DynamicGestureEngine } from "../gestures/dynamic";
+import { HandPipeline, HandPipelineEvent } from "./HandPipeline";
+import { TwoHandEngine } from "../gestures/dynamic/twoHandEngine";
 import { EventEmitter } from "./EventEmitter";
+import { distance3D } from "../utils/vectorMath";
+
+/** Velocity threshold (normalized units/sec) below which a hand is "steady". */
+const STEADY_VELOCITY_THRESHOLD = 0.3;
 
 /**
  * GestureSDK — the public API of the gesture recognition library.
  *
- * This class is the single entry point consumers interact with. It takes
- * raw 21-point hand landmarks (from MediaPipe or any other source) and
- * emits named gesture events that developers subscribe to like DOM events.
+ * Tracks one or two hands, classifies static poses and dynamic gestures,
+ * and emits events for each recognized gesture.
  *
+ * **Single-hand mode** (default):
  * ```ts
  * const sdk = new GestureSDK();
- * sdk.on('OpenPalm', (e) => showMenu());
- * sdk.on('Fist',     (e) => hideMenu());
- * sdk.on('SwipeLeft', (e) => prevSlide());
- *
- * // Feed frames from MediaPipe (or use MediaPipeSource for convenience)
+ * sdk.on('OpenPalm', (e) => console.log(e));
  * sdk.processFrame(landmarks, Date.now());
+ * ```
+ *
+ * **Two-hand mode**:
+ * ```ts
+ * const sdk = new GestureSDK({ twoHanded: true });
+ * sdk.on('OpenPalm', (e) => console.log(e.handedness)); // "Left" or "Right"
+ * sdk.processTwoHandFrame({ left: {...}, right: {...}, timestamp: Date.now() });
  * ```
  *
  * Design: the SDK does NOT depend on MediaPipe or manage a camera. It's a
@@ -32,36 +40,32 @@ import { EventEmitter } from "./EventEmitter";
  * and easy to test. The separate MediaPipeSource class handles camera wiring.
  */
 export class GestureSDK extends EventEmitter {
-  private dynamicEngine: DynamicGestureEngine;
+  private primaryPipeline: HandPipeline;
+  private secondaryPipeline: HandPipeline | null = null;
+  private twoHandEngine: TwoHandEngine | null = null;
+  private twoHanded: boolean;
+  private options: GestureSDKOptions;
 
-  // Static gesture debouncing
-  private staticDebounceMs: number;
-  private lastStaticGesture: StaticGestureName | null = null;
-  private lastStaticFiredAt: number = 0;
-
-  // Hand presence tracking with hysteresis
-  private minConfidence: number;
-  private handFoundThreshold: number;
-  private handLostThreshold: number;
-  private handPresent: boolean = false;
-  private consecutivePresent: number = 0;
-  private consecutiveAbsent: number = 0;
+  // onFrame feature stream
+  private frameCallbacks: Set<(features: FrameFeatures) => void> = new Set();
 
   constructor(options: GestureSDKOptions = {}) {
     super();
-    this.staticDebounceMs = options.staticDebounceMs ?? 300;
-    this.minConfidence = options.minConfidence ?? 0.5;
-    this.handFoundThreshold = options.handFoundHysteresis ?? 3;
-    this.handLostThreshold = options.handLostHysteresis ?? 5;
+    this.options = options;
+    this.twoHanded = options.twoHanded ?? false;
 
-    this.dynamicEngine = new DynamicGestureEngine(
-      options.bufferWindowMs ?? 600,
-      options.cooldownMs ?? 700,
-    );
+    // Primary pipeline: handles "Right" hand in single-hand mode
+    this.primaryPipeline = new HandPipeline("Right", options);
+
+    // Secondary pipeline and 2-hand engine: only created in two-hand mode
+    if (this.twoHanded) {
+      this.secondaryPipeline = new HandPipeline("Left", options);
+      this.twoHandEngine = new TwoHandEngine(options.bufferWindowMs, options.cooldownMs);
+    }
   }
 
   /**
-   * Feed one frame of hand landmarks into the SDK.
+   * Feed one frame of hand landmarks into the SDK (single-hand mode).
    *
    * Call this once per MediaPipe frame. The SDK runs both the static and
    * dynamic gesture engines and emits events for any recognized gestures.
@@ -77,60 +81,103 @@ export class GestureSDK extends EventEmitter {
     handedness?: "Left" | "Right",
     confidence?: number,
   ): void {
-    // --- Hand presence tracking ---
-    if (!landmarks || landmarks.length < 21) {
-      this.handleHandAbsent();
-      return;
-    }
+    const pipelineEvents = this.primaryPipeline.processFrame(landmarks, timestamp, confidence);
+    this.emitPipelineEvents(pipelineEvents);
 
-    // Skip low-confidence frames
-    if (confidence !== undefined && confidence < this.minConfidence) {
-      this.handleHandAbsent();
-      return;
-    }
-
-    this.handleHandPresent();
-
-    // Don't run classifiers until hand presence is confirmed (hysteresis)
-    if (!this.handPresent) return;
-
-    // --- Static gesture classification ---
-    const staticGesture = classifyStaticGesture(landmarks);
-    if (staticGesture) {
-      const isNewGesture = staticGesture !== this.lastStaticGesture;
-      const debounceElapsed = timestamp - this.lastStaticFiredAt >= this.staticDebounceMs;
-
-      if (isNewGesture || debounceElapsed) {
-        this.lastStaticGesture = staticGesture;
-        this.lastStaticFiredAt = timestamp;
-
-        const event: GestureEvent = {
-          gesture: staticGesture,
-          timestamp,
-          landmarks,
-          handedness,
-        };
-        this.emit(staticGesture, event);
-        this.emit("gesture", event);
+    // onFrame feature stream + wrist tracking
+    if (landmarks && landmarks.length >= 21) {
+      if (this.frameCallbacks.size > 0) {
+        const features = this.primaryPipeline.computeFeatures(landmarks, timestamp);
+        for (const cb of this.frameCallbacks) {
+          cb(features);
+        }
       }
-    } else {
-      // Hand is visible but no static gesture matches — reset so the next
-      // occurrence of the same gesture fires immediately
-      this.lastStaticGesture = null;
+      this.primaryPipeline.updateWristTracking(landmarks, timestamp);
+    }
+  }
+
+  /**
+   * Feed two-hand landmarks into the SDK (two-hand mode).
+   *
+   * Each hand runs independent classifiers. Events include `handedness`
+   * field so the consumer knows which hand fired.
+   *
+   * @param frame  A TwoHandFrame containing left and/or right hand data.
+   */
+  processTwoHandFrame(frame: TwoHandFrame): void {
+    if (!this.secondaryPipeline) {
+      // Fallback: if not in two-hand mode, just process right hand
+      const rightLm = frame.right?.landmarks ?? frame.left?.landmarks ?? null;
+      const confidence = frame.right?.confidence ?? frame.left?.confidence;
+      this.processFrame(rightLm, frame.timestamp, "Right", confidence);
+      return;
     }
 
-    // --- Dynamic gesture classification ---
-    const frame: HandFrame = { landmarks, timestamp, handedness };
-    const dynamicGesture = this.dynamicEngine.processFrame(frame);
-    if (dynamicGesture) {
-      const event: GestureEvent = {
-        gesture: dynamicGesture as GestureName,
-        timestamp,
-        landmarks,
-        handedness,
-      };
-      this.emit(dynamicGesture, event);
-      this.emit("gesture", event);
+    // Process left hand
+    const leftEvents = this.secondaryPipeline.processFrame(
+      frame.left?.landmarks ?? null,
+      frame.timestamp,
+      frame.left?.confidence,
+    );
+    this.emitPipelineEvents(leftEvents);
+
+    // Process right hand
+    const rightEvents = this.primaryPipeline.processFrame(
+      frame.right?.landmarks ?? null,
+      frame.timestamp,
+      frame.right?.confidence,
+    );
+    this.emitPipelineEvents(rightEvents);
+
+    // Process two-hand dynamic gestures (Clap, Stretch, Compress, custom 2-hand gestures)
+    if (this.twoHandEngine) {
+      const twoHandResults = this.twoHandEngine.processFrame(frame);
+      for (const res of twoHandResults) {
+        const lm = frame.right?.landmarks ?? frame.left?.landmarks ?? [];
+        const evt: GestureEvent = {
+          gesture: res.gesture,
+          timestamp: frame.timestamp,
+          landmarks: lm,
+        };
+        this.emit(res.gesture, evt);
+        this.emit("gesture", evt);
+      }
+    }
+
+    // onFrame: emit features for each visible hand, with coordination data
+    const leftLm = frame.left?.landmarks;
+    const rightLm = frame.right?.landmarks;
+
+    if (this.frameCallbacks.size > 0) {
+      // Compute coordination if both hands are visible
+      let coordination: HandCoordination | undefined;
+      if (leftLm && leftLm.length >= 21 && rightLm && rightLm.length >= 21) {
+        coordination = this.computeCoordination(leftLm, rightLm);
+      }
+
+      if (rightLm && rightLm.length >= 21) {
+        const features = this.primaryPipeline.computeFeatures(rightLm, frame.timestamp);
+        features.coordination = coordination;
+        for (const cb of this.frameCallbacks) {
+          cb(features);
+        }
+      }
+
+      if (leftLm && leftLm.length >= 21) {
+        const features = this.secondaryPipeline.computeFeatures(leftLm, frame.timestamp);
+        features.coordination = coordination;
+        for (const cb of this.frameCallbacks) {
+          cb(features);
+        }
+      }
+    }
+
+    // Update wrist tracking AFTER computing features
+    if (rightLm && rightLm.length >= 21) {
+      this.primaryPipeline.updateWristTracking(rightLm, frame.timestamp);
+    }
+    if (leftLm && leftLm.length >= 21) {
+      this.secondaryPipeline.updateWristTracking(leftLm, frame.timestamp);
     }
   }
 
@@ -141,40 +188,109 @@ export class GestureSDK extends EventEmitter {
    * omitting the call.
    */
   reportNoHand(): void {
-    this.handleHandAbsent();
+    const events = this.primaryPipeline.processFrame(null, Date.now());
+    this.emitPipelineEvents(events);
+
+    if (this.secondaryPipeline) {
+      const events2 = this.secondaryPipeline.processFrame(null, Date.now());
+      this.emitPipelineEvents(events2);
+    }
+  }
+
+  /**
+   * Register a per-frame callback. Called once per processFrame() with
+   * continuous feature data (gripType, toolAngle, depth, velocity, etc.).
+   *
+   * Unlike discrete gesture events, this fires EVERY frame — use it for
+   * rendering, haptics, or any consumer needing real-time hand state.
+   */
+  onFrame(callback: (features: FrameFeatures) => void): void {
+    this.frameCallbacks.add(callback);
+  }
+
+  /** Unregister a per-frame callback. */
+  offFrame(callback: (features: FrameFeatures) => void): void {
+    this.frameCallbacks.delete(callback);
   }
 
   /** Reset all internal state. Useful when switching scenes or users. */
   reset(): void {
-    this.dynamicEngine.reset();
-    this.lastStaticGesture = null;
-    this.lastStaticFiredAt = 0;
-    this.handPresent = false;
-    this.consecutivePresent = 0;
-    this.consecutiveAbsent = 0;
+    this.primaryPipeline.reset();
+    if (this.secondaryPipeline) {
+      this.secondaryPipeline.reset();
+    }
+    if (this.twoHandEngine) {
+      this.twoHandEngine.reset();
+    }
   }
 
   // --- Private helpers ---
 
-  private handleHandPresent(): void {
-    this.consecutiveAbsent = 0;
-    this.consecutivePresent++;
-
-    if (!this.handPresent && this.consecutivePresent >= this.handFoundThreshold) {
-      this.handPresent = true;
-      this.emit("handFound");
+  /**
+   * Emit all events from a HandPipeline onto the SDK's EventEmitter.
+   */
+  private emitPipelineEvents(events: HandPipelineEvent[]): void {
+    for (const ev of events) {
+      switch (ev.type) {
+        case "static":
+          this.emit(ev.gesture!, ev.event!);
+          this.emit("gesture", ev.event!);
+          break;
+        case "staticClear":
+          this.emit("gestureClear");
+          break;
+        case "dynamic":
+          this.emit(ev.gesture!, ev.event!);
+          this.emit("gesture", ev.event!);
+          break;
+        case "handFound":
+          this.emit("handFound");
+          break;
+        case "handLost":
+          this.emit("handLost");
+          break;
+      }
     }
   }
 
-  private handleHandAbsent(): void {
-    this.consecutivePresent = 0;
-    this.consecutiveAbsent++;
+  /**
+   * Compute coordination data between two hands.
+   */
+  private computeCoordination(
+    leftLm: Landmark[],
+    rightLm: Landmark[],
+  ): HandCoordination {
+    const leftWrist = leftLm[LANDMARK.WRIST];
+    const rightWrist = rightLm[LANDMARK.WRIST];
 
-    if (this.handPresent && this.consecutiveAbsent >= this.handLostThreshold) {
-      this.handPresent = false;
-      this.lastStaticGesture = null;
-      this.dynamicEngine.reset(); // stale trajectory data shouldn't carry over
-      this.emit("handLost");
-    }
+    // Inter-hand distance
+    const interHandDistance = distance3D(leftWrist, rightWrist);
+
+    // Determine which hand is the "stabilizing" hand (the non-tool hand).
+    // We check the secondary (left) pipeline's velocity.
+    const leftVelocity = this.computeWristVelocity(
+      this.secondaryPipeline!,
+      leftWrist,
+    );
+
+    const stabilizingHandSteady = leftVelocity < STEADY_VELOCITY_THRESHOLD;
+
+    return {
+      stabilizingHandSteady,
+      interHandDistance,
+    };
+  }
+
+  /**
+   * Compute wrist velocity for a pipeline (used for coordination).
+   */
+  private computeWristVelocity(pipeline: HandPipeline, currentWrist: Landmark): number {
+    if (pipeline.prevWrist === null) return 0;
+    const dt = (Date.now() - pipeline.prevTimestamp) / 1000;
+    if (dt <= 0) return 0;
+    const dx = currentWrist.x - pipeline.prevWrist.x;
+    const dy = currentWrist.y - pipeline.prevWrist.y;
+    const dz = currentWrist.z - pipeline.prevWrist.z;
+    return Math.sqrt(dx * dx + dy * dy + dz * dz) / dt;
   }
 }

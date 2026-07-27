@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Gesture SDK — A-Frame VR Demo</title>
+    <title>MudraJS — A-Frame VR Demo</title>
     <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
     <style>
       body {
@@ -70,6 +70,36 @@
         color: #a78bfa;
         border-color: rgba(167, 139, 250, 0.4);
         box-shadow: 0 0 25px rgba(167, 139, 250, 0.2);
+      }
+
+      #gesture-indicator.PincerGrip {
+        color: #d8b4fe;
+        border-color: rgba(216, 180, 254, 0.4);
+        box-shadow: 0 0 25px rgba(216, 180, 254, 0.2);
+      }
+
+      #gesture-indicator.insertionStart {
+        color: #38bdf8;
+        border-color: rgba(56, 189, 248, 0.4);
+        box-shadow: 0 0 25px rgba(56, 189, 248, 0.2);
+      }
+
+      #gesture-indicator.insertionComplete {
+        color: #2dd4bf;
+        border-color: rgba(45, 212, 191, 0.4);
+        box-shadow: 0 0 25px rgba(45, 212, 191, 0.2);
+      }
+
+      #gesture-indicator.withdrawal {
+        color: #fbbf24;
+        border-color: rgba(251, 191, 36, 0.4);
+        box-shadow: 0 0 25px rgba(251, 191, 36, 0.2);
+      }
+
+      #gesture-indicator.withdrawalComplete {
+        color: #34d399;
+        border-color: rgba(52, 211, 153, 0.4);
+        box-shadow: 0 0 25px rgba(52, 211, 153, 0.2);
       }
 
       /* Camera PiP */
@@ -291,7 +321,7 @@
           />
         </svg>
       </button>
-      <video id="pipVideo" playsinline></video>
+      <video id="pipVideo" playsinline autoplay muted></video>
     </div>
 
     <!-- A-Frame Scene -->
@@ -422,7 +452,7 @@
       crossorigin="anonymous"
     ></script>
     <!-- Mudra Library -->
-    <script src="../dist/mudra.umd.js"></script>
+    <script src="../gesture-sdk/dist/mudra.umd.js"></script>
 
     <script type="module">
       // =====================================================================
@@ -445,6 +475,16 @@
         });
       }
 
+      function resetIndicator() {
+        indicatorEl.textContent = "Waiting for gesture...";
+        indicatorEl.className = "";
+        const vrIndicator = document.getElementById("vr-indicator");
+        if (vrIndicator) {
+          vrIndicator.setAttribute("value", "Waiting for gesture...");
+          vrIndicator.setAttribute("color", "#fff");
+        }
+      }
+
       function showIndicator(text, className) {
         indicatorEl.textContent = text;
         indicatorEl.className = `active ${className}`;
@@ -456,6 +496,15 @@
           else if (className === "Fist") color = "#f87171";
           else if (className === "SwipeLeft") color = "#38bdf8";
           else if (className === "SwipeRight") color = "#a78bfa";
+          else if (className === "PeaceSign") color = "#818cf8";
+          else if (className === "Shoot") color = "#fb923c";
+          else if (className === "Point") color = "#06b6d4";
+          else if (className === "Click") color = "#10b981";
+          else if (className === "PincerGrip") color = "#d8b4fe";
+          else if (className === "insertionStart") color = "#38bdf8";
+          else if (className === "insertionComplete") color = "#2dd4bf";
+          else if (className === "withdrawal") color = "#fbbf24";
+          else if (className === "withdrawalComplete") color = "#34d399";
           vrIndicator.setAttribute("color", color);
         }
       }
@@ -463,7 +512,25 @@
       // =====================================================================
       // SDK Setup
       // =====================================================================
-      const sdk = new Mudra.GestureSDK();
+      const sdk = new Mudra.GestureSDK({
+        depthPushConfig: {
+          coMovementDelta: 0, // Allows pushing both fingers together
+          pushThreshold: 0.02, // High sensitivity push (Default is 0.04)
+          pullThreshold: 0.02, // High sensitivity pull (Default is 0.04)
+        },
+      });
+
+      // Register custom static gesture in defaultRegistry
+      Mudra.defaultRegistry.registerStaticGesture("ThumbsUp", (landmarks) => {
+        if (!landmarks || landmarks.length < 21) return { detected: false, confidence: 0 };
+        const thumbUp = landmarks[4].y < landmarks[2].y;
+        const indexCurled = landmarks[8].y > landmarks[5].y;
+        const middleCurled = landmarks[12].y > landmarks[9].y;
+        if (thumbUp && indexCurled && middleCurled) {
+          return { detected: true, confidence: 0.95 };
+        }
+        return { detected: false, confidence: 0 };
+      });
 
       sdk.on("OpenPalm", (e) => {
         showIndicator("✋ Open Palm — Menu", "OpenPalm");
@@ -475,6 +542,18 @@
         }
       });
 
+      sdk.on("ThumbsUp", (e) => {
+        showIndicator("👍 Thumbs Up — Approved!", "OpenPalm");
+      });
+
+      sdk.on("Point", (e) => {
+        showIndicator("👈 Point Active", "Point");
+      });
+
+      sdk.on("Pinch", (e) => {
+        showIndicator("👌 Pinch Active", "PincerGrip");
+      });
+
       sdk.on("Fist", (e) => {
         showIndicator("✊ Fist — Close", "Fist");
         if (menuVisible) {
@@ -483,6 +562,86 @@
           const vrMenu = document.getElementById("vr-menu");
           if (vrMenu) vrMenu.setAttribute("visible", "false");
         }
+      });
+
+      sdk.on("PincerGrip", (e) => {
+        showIndicator("👌 Pincer Grip Active", "PincerGrip");
+      });
+
+      sdk.on("insertionStart", (e) => {
+        showIndicator("➡️ Insertion Starting...", "insertionStart");
+      });
+
+      sdk.on("insertionComplete", (e) => {
+        showIndicator("✨ Insertion Complete!", "insertionComplete");
+      });
+
+      sdk.on("withdrawal", (e) => {
+        showIndicator("⬅️ Withdrawal Starting...", "withdrawal");
+      });
+
+      sdk.on("withdrawalComplete", (e) => {
+        showIndicator("✅ Withdrawal Complete!", "withdrawalComplete");
+        clearTimeout(swipeTimeout);
+        swipeTimeout = setTimeout(() => {
+          resetIndicator();
+        }, 1500);
+      });
+
+      sdk.on("gestureClear", () => {
+        resetIndicator();
+      });
+
+      sdk.on("Peace Sign", (e) => {
+        showIndicator("✌ Peace Sign Detected", "PeaceSign");
+        clearTimeout(swipeTimeout);
+        swipeTimeout = setTimeout(() => {
+          resetIndicator();
+        }, 1500);
+      });
+
+      sdk.on("Shoot", (e) => {
+        showIndicator("🔫 Shoot Gesture Detected", "Shoot");
+        clearTimeout(swipeTimeout);
+        swipeTimeout = setTimeout(() => {
+          resetIndicator();
+        }, 1500);
+      });
+
+      sdk.on("Point", (e) => {
+        showIndicator("👉 Point Detected", "Point");
+        clearTimeout(swipeTimeout);
+        swipeTimeout = setTimeout(() => {
+          resetIndicator();
+        }, 1500);
+      });
+
+      sdk.on("Click", (e) => {
+        showIndicator("🖱 Air Click! — Select", "Click");
+        const activeObj = objects[currentIndex];
+        if (activeObj) {
+          activeObj.setAttribute("scale", "1.3 1.3 1.3");
+          const colors = [
+            "#818cf8",
+            "#38bdf8",
+            "#4ade80",
+            "#f472b6",
+            "#fb923c",
+            "#ec4899",
+            "#f59e0b",
+          ];
+          const randColor = colors[Math.floor(Math.random() * colors.length)];
+          activeObj.setAttribute("color", randColor);
+
+          setTimeout(() => {
+            activeObj.setAttribute("scale", "1 1 1");
+          }, 300);
+        }
+
+        clearTimeout(swipeTimeout);
+        swipeTimeout = setTimeout(() => {
+          resetIndicator();
+        }, 1500);
       });
 
       function handleSwipe(gestureName) {
@@ -505,13 +664,7 @@
 
         clearTimeout(swipeTimeout);
         swipeTimeout = setTimeout(() => {
-          indicatorEl.textContent = "Waiting for gesture...";
-          indicatorEl.className = "";
-          const vrIndicator = document.getElementById("vr-indicator");
-          if (vrIndicator) {
-            vrIndicator.setAttribute("value", "Waiting for gesture...");
-            vrIndicator.setAttribute("color", "#fff");
-          }
+          resetIndicator();
         }, 1200);
       }
 
@@ -564,41 +717,71 @@
       });
 
       // =====================================================================
-      // VR HAND SKELETON GENERATOR
+      // VR HAND SKELETON GENERATOR (OPTIMIZED PURE THREE.JS RENDERER)
       // =====================================================================
-      const vrHandSkelaton = document.createElement("a-entity");
-      vrHandSkelaton.setAttribute("id", "vr-hand-skeleton");
-      vrHandSkelaton.setAttribute("visible", "false");
-      document.querySelector("a-scene").appendChild(vrHandSkelaton);
+      const skeletonGroup = new THREE.Group();
+      skeletonGroup.visible = false;
 
-      // Create spheres for 21 hand landmarks
-      const joinSphere = [];
+      // Create Three.js spheres for 21 hand landmarks
+      const jointGeo = new THREE.SphereGeometry(0.015, 8, 8);
+      const jointMat = new THREE.MeshStandardMaterial({
+        color: 0xfb923c, // orange joints
+        metalness: 0.3,
+        roughness: 0.3,
+      });
+      const joinMesh = [];
       for (let i = 0; i < 21; i++) {
-        const sphere = document.createElement("a-sphere");
-        sphere.setAttribute("radius", "0.02"); // 2cm joints
-        sphere.setAttribute("color", "yellow");
-        sphere.setAttribute("material", "metalness:0.1; roughness: 0.2");
-        vrHandSkelaton.appendChild(sphere);
-        joinSphere.push(sphere);
+        const mesh = new THREE.Mesh(jointGeo, jointMat);
+        skeletonGroup.add(mesh);
+        joinMesh.push(mesh);
       }
 
       // Connecting the spheres
       const hand_connect = [
-        [0, 1], [1, 2], [2, 3], [3, 4],       // thumb
-        [0, 5], [5, 6], [6, 7], [7, 8],       // index
-        [0, 9], [9, 10], [10, 11], [11, 12],  // middle
-        [0, 13], [13, 14], [14, 15], [15, 16], // ring
-        [0, 17], [17, 18], [18, 19], [19, 20]  // pinky
+        [0, 1],
+        [1, 2],
+        [2, 3],
+        [3, 4], // thumb
+        [0, 5],
+        [5, 6],
+        [6, 7],
+        [7, 8], // index
+        [0, 9],
+        [9, 10],
+        [10, 11],
+        [11, 12], // middle
+        [0, 13],
+        [13, 14],
+        [14, 15],
+        [15, 16], // ring
+        [0, 17],
+        [17, 18],
+        [18, 19],
+        [19, 20], // pinky
       ];
 
-      // Create connection lines
-      const connectLines = [];
-      hand_connect.forEach((pair, idx) => {
-        const line = document.createElement("a-entity");
-        line.setAttribute("id", `line-${idx}`);
-        vrHandSkelaton.appendChild(line);
-        connectLines.push({ entity: line, pair: pair });
+      // Optimized Three.js LineSegments representation (exactly 1 draw call!)
+      const lineMaterial = new THREE.LineBasicMaterial({
+        color: 0x4ade80, // green lines
+        transparent: true,
+        opacity: 0.8,
+        linewidth: 2,
       });
+      const lineGeometry = new THREE.BufferGeometry();
+      const linePositions = new Float32Array(hand_connect.length * 2 * 3);
+      lineGeometry.setAttribute(
+        "position",
+        new THREE.BufferAttribute(linePositions, 3),
+      );
+      const lineSegments = new THREE.LineSegments(lineGeometry, lineMaterial);
+      skeletonGroup.add(lineSegments);
+
+      // Add the entire skeleton group to the A-Frame scene's Three.js object
+      document.querySelector("a-scene").addEventListener("loaded", () => {
+        document.querySelector("a-scene").object3D.add(skeletonGroup);
+      });
+
+      let handWasAbsent = true;
 
       hands.onResults((results) => {
         if (
@@ -606,11 +789,12 @@
           results.multiHandLandmarks.length === 0
         ) {
           sdk.processFrame(null, Date.now());
-          vrHandSkelaton.setAttribute("visible", "false");
+          skeletonGroup.visible = false;
+          handWasAbsent = true;
         } else {
           const lm = results.multiHandLandmarks[0];
           sdk.processFrame(lm, Date.now());
-          vrHandSkelaton.setAttribute("visible", "true");
+          skeletonGroup.visible = true;
 
           const scaleX = currentFacing === "user" ? 1.5 : -1.5;
           const scaleY = 1.5;
@@ -626,19 +810,43 @@
             z: -pt.z * scaleZ + offsetZ,
           }));
 
+          // 1. Direct Three.js position updates for spheres (bypass DOM entirely)
           mappedPoints.forEach((pt, i) => {
-            joinSphere[i].setAttribute("position", `${pt.x} ${pt.y} ${pt.z}`);
+            const mesh = joinMesh[i];
+            if (mesh) {
+              if (handWasAbsent) {
+                // Snap immediately on first frame to prevent flying in from origin
+                mesh.position.set(pt.x, pt.y, pt.z);
+              } else {
+                // Smooth interpolation (lerp)
+                const alpha = 0.25;
+                mesh.position.x += (pt.x - mesh.position.x) * alpha;
+                mesh.position.y += (pt.y - mesh.position.y) * alpha;
+                mesh.position.z += (pt.z - mesh.position.z) * alpha;
+              }
+            }
           });
 
-          connectLines.forEach((line) => {
-            const p1 = mappedPoints[line.pair[0]];
-            const p2 = mappedPoints[line.pair[1]];
+          handWasAbsent = false;
 
-            line.entity.setAttribute(
-              "line",
-              `start: ${p1.x} ${p1.y} ${p1.z}; end: ${p2.x} ${p2.y} ${p2.z}; color: #4ade80; opacity: 0.8`,
-            );
+          // 2. Direct buffer updates for lines (1 draw call, 0 object allocation)
+          // Connect using the already-smoothed sphere positions
+          const positionAttr = lineGeometry.attributes.position;
+          const positions = positionAttr.array;
+          let idx = 0;
+          hand_connect.forEach((pair) => {
+            const p1 = joinMesh[pair[0]].position;
+            const p2 = joinMesh[pair[1]].position;
+
+            positions[idx++] = p1.x;
+            positions[idx++] = p1.y;
+            positions[idx++] = p1.z;
+
+            positions[idx++] = p2.x;
+            positions[idx++] = p2.y;
+            positions[idx++] = p2.z;
           });
+          positionAttr.needsUpdate = true;
         }
       });
 

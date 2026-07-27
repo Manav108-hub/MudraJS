@@ -1,40 +1,59 @@
-import { DynamicGestureName } from "../../types";
+import { DynamicGestureName, GestureResult } from "../../types";
 import { FrameBuffer } from "./frameBuffer";
-import { computeTrajectory } from "./trajectory";
+import { computeTrajectory, Trajectory } from "./trajectory";
 
 /** Minimum net distance (normalized 0-1 units, roughly % of frame width/height) to count as a swipe. */
-const MIN_DISTANCE = 0.25;
+export const SWIPE_MIN_DISTANCE = 0.25;
 
 /** Minimum speed (normalized units per second) — filters out slow, deliberate repositioning. */
-const MIN_SPEED = 0.8;
+export const SWIPE_MIN_SPEED = 0.8;
 
 /** Minimum straightness (0-1) — filters out jittery or back-and-forth motion with the same net distance. */
-const MIN_STRAIGHTNESS = 0.75;
+export const SWIPE_MIN_STRAIGHTNESS = 0.75;
+
+/** Evaluates a Trajectory against Swipe Left motion criteria. */
+export function evaluateSwipeLeft(trajectory: Trajectory): GestureResult {
+  if (
+    trajectory.direction === "left" &&
+    trajectory.netDistance >= SWIPE_MIN_DISTANCE &&
+    trajectory.speed >= SWIPE_MIN_SPEED &&
+    trajectory.straightness >= SWIPE_MIN_STRAIGHTNESS
+  ) {
+    const confidence = Math.min(
+      1.0,
+      trajectory.straightness * Math.min(1.5, trajectory.speed / SWIPE_MIN_SPEED),
+    );
+    return { detected: true, confidence: Math.round(confidence * 1000) / 1000 };
+  }
+  return { detected: false, confidence: 0 };
+}
+
+/** Evaluates a Trajectory against Swipe Right motion criteria. */
+export function evaluateSwipeRight(trajectory: Trajectory): GestureResult {
+  if (
+    trajectory.direction === "right" &&
+    trajectory.netDistance >= SWIPE_MIN_DISTANCE &&
+    trajectory.speed >= SWIPE_MIN_SPEED &&
+    trajectory.straightness >= SWIPE_MIN_STRAIGHTNESS
+  ) {
+    const confidence = Math.min(
+      1.0,
+      trajectory.straightness * Math.min(1.5, trajectory.speed / SWIPE_MIN_SPEED),
+    );
+    return { detected: true, confidence: Math.round(confidence * 1000) / 1000 };
+  }
+  return { detected: false, confidence: 0 };
+}
 
 /**
- * Classifies the current buffer window as SwipeLeft, SwipeRight, or neither.
- *
- * A swipe must be: mostly horizontal, far enough, fast enough, AND straight
- * enough. All four conditions matter — e.g. a slow horizontal drift covers
- * distance but fails the speed check; a fast wiggle covers distance quickly
- * but fails the straightness check.
- *
- * NOTE ON LEFT/RIGHT AND MIRRORING: this operates on raw landmark x-coordinates,
- * which increase left-to-right in the camera's own frame of reference — NOT
- * the mirrored preview a front-facing camera demo shows the user. If the SDK
- * is used with a front camera (mirrored for the user), "left"/"right" here
- * will be reversed relative to what the user perceives on screen. The SDK
- * layer (Phase 4) should account for this when mapping to on-screen actions,
- * e.g. by flipping direction when the active camera is front-facing.
+ * Legacy classifier helper — evaluates current frame buffer for SwipeLeft, SwipeRight, or null.
  */
 export function classifySwipe(buffer: FrameBuffer): DynamicGestureName | null {
   const trajectory = computeTrajectory(buffer.getFrames());
   if (!trajectory) return null;
 
-  if (trajectory.direction !== "left" && trajectory.direction !== "right") return null;
-  if (trajectory.netDistance < MIN_DISTANCE) return null;
-  if (trajectory.speed < MIN_SPEED) return null;
-  if (trajectory.straightness < MIN_STRAIGHTNESS) return null;
+  if (evaluateSwipeLeft(trajectory).detected) return "SwipeLeft";
+  if (evaluateSwipeRight(trajectory).detected) return "SwipeRight";
 
-  return trajectory.direction === "left" ? "SwipeLeft" : "SwipeRight";
+  return null;
 }

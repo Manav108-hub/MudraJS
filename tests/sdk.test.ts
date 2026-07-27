@@ -110,6 +110,7 @@ console.log("\n--- Test 2: Static gesture events + debounce ---");
   const sdk = new GestureSDK({
     staticDebounceMs: 200,
     handFoundHysteresis: 1, // low threshold so gestures fire quickly
+    staticHysteresis: 1,
   });
   const events: GestureEvent[] = [];
   sdk.on("OpenPalm", (e) => events.push(e));
@@ -135,6 +136,19 @@ console.log("\n--- Test 2: Static gesture events + debounce ---");
   // Frame 4: Switch back to OpenPalm — new gesture again
   sdk.processFrame(palm, 1200);
   assert(events.length === 3, "OpenPalm fires again after switching away and back");
+
+  // Frame 5: Transition to neutral pose (no gesture) — should fire gestureClear
+  let clearFired = false;
+  sdk.on("gestureClear", () => { clearFired = true; });
+  
+  // Create a neutral pose landmarks (just index extended, middle/ring/pinky/thumb curled)
+  const neutral = buildHand("fist");
+  neutral[6] = { x: 0.5, y: 0.45, z: 0 };
+  neutral[7] = { x: 0.5, y: 0.37, z: 0 };
+  neutral[8] = { x: 0.5, y: 0.3, z: 0 };
+  
+  sdk.processFrame(neutral, 1300);
+  assert(clearFired === true, "gestureClear event fires when transitioning to neutral pose");
 }
 
 // ==========================================================================
@@ -142,7 +156,7 @@ console.log("\n--- Test 2: Static gesture events + debounce ---");
 // ==========================================================================
 console.log("\n--- Test 3: Catch-all 'gesture' event ---");
 {
-  const sdk = new GestureSDK({ handFoundHysteresis: 1 });
+  const sdk = new GestureSDK({ handFoundHysteresis: 1, staticHysteresis: 1 });
   const allGestures: string[] = [];
   sdk.on("gesture", (e) => allGestures.push(e.gesture));
 
@@ -179,7 +193,7 @@ console.log("\n--- Test 4: Swipe events through SDK ---");
 // ==========================================================================
 console.log("\n--- Test 5: .off() removes listeners ---");
 {
-  const sdk = new GestureSDK({ handFoundHysteresis: 1 });
+  const sdk = new GestureSDK({ handFoundHysteresis: 1, staticHysteresis: 1 });
   let count = 0;
   const handler = () => { count++; };
   sdk.on("OpenPalm", handler);
@@ -198,7 +212,7 @@ console.log("\n--- Test 5: .off() removes listeners ---");
 // ==========================================================================
 console.log("\n--- Test 6: Low confidence rejection ---");
 {
-  const sdk = new GestureSDK({ minConfidence: 0.7, handFoundHysteresis: 1 });
+  const sdk = new GestureSDK({ minConfidence: 0.7, handFoundHysteresis: 1, staticHysteresis: 1 });
   let count = 0;
   sdk.on("OpenPalm", () => { count++; });
 
