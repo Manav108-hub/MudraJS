@@ -1,7 +1,7 @@
-import { GestureSDK } from "./GestureSDK";
+import { MudraSDK } from "./MudraSDK";
 
 /**
- * Convenience helper that wires MediaPipe Hands + a camera to a GestureSDK
+ * Convenience helper that wires MediaPipe Hands + a camera to a MudraSDK
  * instance. This is the "batteries included" option — if you already have
  * MediaPipe running, just call `sdk.processFrame()` directly instead.
  *
@@ -10,7 +10,7 @@ import { GestureSDK } from "./GestureSDK";
  * peer dependency for offline usage.
  *
  * ```ts
- * const sdk = new GestureSDK();
+ * const sdk = new MudraSDK();
  * sdk.on('OpenPalm', () => console.log('Palm!'));
  *
  * const source = new MediaPipeSource(sdk, {
@@ -52,7 +52,7 @@ declare const Hands: any;
 declare const Camera: any;
 
 export class MediaPipeSource {
-  private sdk: GestureSDK;
+  private sdk: MudraSDK;
   private options: Required<Omit<MediaPipeSourceOptions, "canvasElement">> & {
     canvasElement?: HTMLCanvasElement;
   };
@@ -63,7 +63,7 @@ export class MediaPipeSource {
   /** Track whether we created the canvas (so we can remove it on stop). */
   private ownedCanvas: HTMLCanvasElement | null = null;
 
-  constructor(sdk: GestureSDK, options: MediaPipeSourceOptions) {
+  constructor(sdk: MudraSDK, options: MediaPipeSourceOptions) {
     this.sdk = sdk;
     this.options = {
       videoElement: options.videoElement,

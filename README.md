@@ -15,7 +15,7 @@ Or use the UMD bundle directly in a `<script>` tag:
 ```html
 <script src="dist/mudra.umd.js"></script>
 <script>
-  const sdk = new Mudra.GestureSDK();
+  const sdk = new Mudra.MudraSDK();
   sdk.on('OpenPalm', (e) => console.log('Palm!'));
 </script>
 ```
@@ -27,10 +27,10 @@ Or use the UMD bundle directly in a `<script>` tag:
 The simplest way to get started — `MediaPipeSource` loads MediaPipe from CDN, opens the camera, and pipes landmarks into the SDK automatically:
 
 ```javascript
-import { GestureSDK, MediaPipeSource } from 'mudra.js';
+import { MudraSDK, MediaPipeSource } from 'mudra.js';
 
 // 1. Create SDK
-const sdk = new GestureSDK();
+const sdk = new MudraSDK();
 
 // 2. Subscribe to gestures
 sdk.on('OpenPalm',   (e) => console.log('Open Palm!'));
@@ -52,7 +52,7 @@ await source.start();
 If you already have MediaPipe (or any other hand tracker) running:
 
 ```javascript
-const sdk = new GestureSDK();
+const sdk = new MudraSDK();
 sdk.on('gesture', (e) => console.log(e.gesture));
 
 // In your MediaPipe onResults callback:
@@ -131,7 +131,7 @@ Camera → MediaPipe Hands → 21 landmarks → MudraJS → Named events
 ## Two-Hand Mode
 
 ```javascript
-const sdk = new GestureSDK({ twoHanded: true });
+const sdk = new MudraSDK({ twoHanded: true });
 
 // Static/dynamic events include handedness
 sdk.on('OpenPalm', (e) => {
@@ -162,7 +162,7 @@ sdk.processTwoHandFrame({
 ### Two-Hand with MediaPipeSource
 
 ```javascript
-const sdk = new GestureSDK({ twoHanded: true });
+const sdk = new MudraSDK({ twoHanded: true });
 
 const source = new MediaPipeSource(sdk, {
   videoElement: document.getElementById('video'),
@@ -236,7 +236,7 @@ sdk.on('DoubleHighFive', (e) => console.log('High five!'));
 ## API
 
 See **[API_DOCS.md](API_DOCS.md)** for the full reference, including:
-- `GestureSDK` — constructor options, `.on()/.off()`, `.onFrame()`, `.processTwoHandFrame()`
+- `MudraSDK` — constructor options, `.on()/.off()`, `.onFrame()`, `.processTwoHandFrame()`
 - `MediaPipeSource` — camera + MediaPipe wiring
 - `GestureRegistry` — register/override custom gestures
 - Low-level classifier access

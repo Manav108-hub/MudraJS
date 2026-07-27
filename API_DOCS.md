@@ -3,7 +3,7 @@
 ## Table of Contents
 
 - [Installation](#installation)
-- [GestureSDK](#gesturesdk)
+- [MudraSDK](#gesturesdk)
   - [Constructor Options](#constructor-options)
   - [Methods](#methods)
   - [Events](#events)
@@ -25,7 +25,7 @@ npm install mudra.js
 ```
 
 ```typescript
-import { GestureSDK, MediaPipeSource } from 'mudra.js';
+import { MudraSDK, MediaPipeSource } from 'mudra.js';
 ```
 
 ### Option 2: Script tag (UMD)
@@ -34,7 +34,7 @@ import { GestureSDK, MediaPipeSource } from 'mudra.js';
 <script src="dist/mudra.umd.js"></script>
 <script>
   // All exports are available under the global `Mudra` namespace
-  const sdk = new Mudra.GestureSDK();
+  const sdk = new Mudra.MudraSDK();
   sdk.on('OpenPalm', (e) => console.log('Palm!', e));
 </script>
 ```
@@ -53,14 +53,14 @@ import { GestureSDK, MediaPipeSource } from 'mudra.js';
 
 ---
 
-## GestureSDK
+## MudraSDK
 
 The main class. Takes raw hand landmarks in, emits gesture events out.
 
 ```typescript
-import { GestureSDK } from 'mudra.js';
+import { MudraSDK } from 'mudra.js';
 
-const sdk = new GestureSDK({
+const sdk = new MudraSDK({
   bufferWindowMs: 600,
   cooldownMs: 350,
   twoHanded: true,
@@ -70,7 +70,7 @@ const sdk = new GestureSDK({
 ### Constructor Options
 
 ```typescript
-new GestureSDK(options?: GestureSDKOptions)
+new MudraSDK(options?: MudraSDKOptions)
 ```
 
 | Option | Type | Default | Description |
@@ -229,12 +229,12 @@ Fired when a two-hand gesture is detected (requires `twoHanded: true`).
 
 ## MediaPipeSource
 
-Convenience helper that wires MediaPipe Hands + a camera to a GestureSDK instance. Loads MediaPipe from CDN at runtime — no `npm install` for MediaPipe needed.
+Convenience helper that wires MediaPipe Hands + a camera to a MudraSDK instance. Loads MediaPipe from CDN at runtime — no `npm install` for MediaPipe needed.
 
 ### Constructor
 
 ```typescript
-new MediaPipeSource(sdk: GestureSDK, options: MediaPipeSourceOptions)
+new MediaPipeSource(sdk: MudraSDK, options: MediaPipeSourceOptions)
 ```
 
 | Option | Type | Default | Description |
@@ -272,7 +272,7 @@ new MediaPipeSource(sdk: GestureSDK, options: MediaPipeSourceOptions)
 ### Usage Example
 
 ```typescript
-const sdk = new GestureSDK({ twoHanded: true });
+const sdk = new MudraSDK({ twoHanded: true });
 const source = new MediaPipeSource(sdk, {
   videoElement: document.getElementById('video'),
   maxHands: 2,
@@ -380,7 +380,7 @@ Recognized from a single frame using 5D angle-vector template matching (orientat
 Inject domain-specific grips without forking the SDK:
 
 ```javascript
-const sdk = new GestureSDK({
+const sdk = new MudraSDK({
   customTemplates: [
     { name: 'MyCustomGrip', vector: [0.8, 0.3, 0.3, 0.3, 0.5], threshold: 0.25 }
   ]
@@ -409,7 +409,7 @@ Lateral motion gated behind a required static grip. The grip must be held across
 | `minStraightness` | `number` | `0.70` | Minimum path straightness ratio |
 
 ```javascript
-const sdk = new GestureSDK({
+const sdk = new MudraSDK({
   strokeConfig: {
     requiredGrip: 'PincerGrip',
     minDistance: 0.15,
@@ -606,7 +606,7 @@ import {
 <video id="video" playsinline autoplay muted></video>
 <script src="dist/mudra.umd.js"></script>
 <script>
-  const sdk = new Mudra.GestureSDK();
+  const sdk = new Mudra.MudraSDK();
   const source = new Mudra.MediaPipeSource(sdk, {
     videoElement: document.getElementById('video'),
     drawSkeleton: true,
@@ -626,7 +626,7 @@ import {
 <video id="video" playsinline autoplay muted></video>
 <script src="dist/mudra.umd.js"></script>
 <script>
-  const sdk = new Mudra.GestureSDK({ twoHanded: true });
+  const sdk = new Mudra.MudraSDK({ twoHanded: true });
   const source = new Mudra.MediaPipeSource(sdk, {
     videoElement: document.getElementById('video'),
     maxHands: 2,
@@ -663,7 +663,7 @@ import {
 ### Manual MediaPipe Wiring (without MediaPipeSource)
 
 ```javascript
-const sdk = new GestureSDK({ twoHanded: true });
+const sdk = new MudraSDK({ twoHanded: true });
 
 // Your own MediaPipe setup
 const hands = new Hands({ locateFile: (f) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}` });

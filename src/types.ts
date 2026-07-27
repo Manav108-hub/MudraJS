@@ -204,8 +204,8 @@ export interface SDKEventMap {
   handLost: () => void;
 }
 
-/** Configuration options for GestureSDK. */
-export interface GestureSDKOptions {
+/** Configuration options for MudraSDK. */
+export interface MudraSDKOptions {
   /** Consecutive frames required to confirm a static gesture transition. Default 2. */
   staticHysteresis?: number;
   /** Rolling buffer window for dynamic gesture detection (ms). Default 600. */
@@ -230,3 +230,6 @@ export interface GestureSDKOptions {
   /** Enable two-hand mode. When true, use processTwoHandFrame() for dual pipelines. Default false. */
   twoHanded?: boolean;
 }
+
+/** Legacy alias for MudraSDKOptions */
+export type GestureSDKOptions = MudraSDKOptions;

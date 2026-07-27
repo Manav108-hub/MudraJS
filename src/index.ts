@@ -1,5 +1,5 @@
 // --- SDK (primary public API) ---
-export { GestureSDK } from "./sdk/GestureSDK";
+export { MudraSDK, GestureSDK } from "./sdk/MudraSDK";
 export { MediaPipeSource } from "./sdk/MediaPipeSource";
 export type { MediaPipeSourceOptions } from "./sdk/MediaPipeSource";
 
@@ -25,6 +25,7 @@ export type {
   FrameFeatures,
   TwoHandFrame,
   HandCoordination,
+  MudraSDKOptions,
   GestureSDKOptions,
   SDKEventMap,
 } from "./types";
