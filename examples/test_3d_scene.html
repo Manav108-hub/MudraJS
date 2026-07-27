@@ -479,9 +479,8 @@
       });
 
       // --- MUDRA JS SDK INITIALIZATION ---
-      const sdk = new GestureSDK({
+      const sdk = new Mudra.MudraSDK({
         staticHysteresis: 3,
-        staticDebounceMs: 300,
         bufferWindowMs: 600,
         cooldownMs: 600,
         minConfidence: 0.65,

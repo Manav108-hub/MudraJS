@@ -501,10 +501,6 @@
           else if (className === "Point") color = "#06b6d4";
           else if (className === "Click") color = "#10b981";
           else if (className === "PincerGrip") color = "#d8b4fe";
-          else if (className === "insertionStart") color = "#38bdf8";
-          else if (className === "insertionComplete") color = "#2dd4bf";
-          else if (className === "withdrawal") color = "#fbbf24";
-          else if (className === "withdrawalComplete") color = "#34d399";
           vrIndicator.setAttribute("color", color);
         }
       }
@@ -512,12 +508,9 @@
       // =====================================================================
       // SDK Setup
       // =====================================================================
-      const sdk = new Mudra.GestureSDK({
-        depthPushConfig: {
-          coMovementDelta: 0, // Allows pushing both fingers together
-          pushThreshold: 0.02, // High sensitivity push (Default is 0.04)
-          pullThreshold: 0.02, // High sensitivity pull (Default is 0.04)
-        },
+      const sdk = new Mudra.MudraSDK({
+        bufferWindowMs: 600,
+        cooldownMs: 350,
       });
 
       // Register custom static gesture in defaultRegistry
@@ -566,26 +559,6 @@
 
       sdk.on("PincerGrip", (e) => {
         showIndicator("👌 Pincer Grip Active", "PincerGrip");
-      });
-
-      sdk.on("insertionStart", (e) => {
-        showIndicator("➡️ Insertion Starting...", "insertionStart");
-      });
-
-      sdk.on("insertionComplete", (e) => {
-        showIndicator("✨ Insertion Complete!", "insertionComplete");
-      });
-
-      sdk.on("withdrawal", (e) => {
-        showIndicator("⬅️ Withdrawal Starting...", "withdrawal");
-      });
-
-      sdk.on("withdrawalComplete", (e) => {
-        showIndicator("✅ Withdrawal Complete!", "withdrawalComplete");
-        clearTimeout(swipeTimeout);
-        swipeTimeout = setTimeout(() => {
-          resetIndicator();
-        }, 1500);
       });
 
       sdk.on("gestureClear", () => {

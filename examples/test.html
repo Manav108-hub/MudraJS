@@ -282,7 +282,7 @@
 
     <script>
       // 1. Destructure SDK tools and finger helper functions
-      const { GestureSDK, MediaPipeSource, isFingerExtended, isFingerCurled } =
+      const { MudraSDK, MediaPipeSource, isFingerExtended, isFingerCurled } =
         Mudra;
 
       function log(msg, isStatus = false) {
@@ -410,8 +410,8 @@
         },
       });
 
-      // 3. Create GestureSDK instance
-      const sdk = new GestureSDK({
+      // 3. Create MudraSDK instance
+      const sdk = new MudraSDK({
         bufferWindowMs: 600,
         cooldownMs: 600,
         minConfidence: 0.65,
