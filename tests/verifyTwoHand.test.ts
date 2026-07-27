@@ -77,7 +77,7 @@ function assert(condition: boolean, name: string) {
 // ==========================================================================
 console.log("\n--- Test 1: Independent events per hand ---");
 {
-  const sdk = new GestureSDK({ twoHanded: true, handFoundHysteresis: 1 });
+  const sdk = new GestureSDK({ twoHanded: true, handFoundHysteresis: 1, staticHysteresis: 1 });
   const gestureEvents: any[] = [];
 
   sdk.on("gesture", (e: any) => gestureEvents.push(e));
@@ -102,7 +102,7 @@ console.log("\n--- Test 1: Independent events per hand ---");
 // ==========================================================================
 console.log("\n--- Test 2: Correct handedness on events ---");
 {
-  const sdk = new GestureSDK({ twoHanded: true, handFoundHysteresis: 1 });
+  const sdk = new GestureSDK({ twoHanded: true, handFoundHysteresis: 1, staticHysteresis: 1 });
   const gestureEvents: any[] = [];
 
   sdk.on("gesture", (e: any) => gestureEvents.push(e));
@@ -127,7 +127,7 @@ console.log("\n--- Test 2: Correct handedness on events ---");
 // ==========================================================================
 console.log("\n--- Test 3: Only right hand present ---");
 {
-  const sdk = new GestureSDK({ twoHanded: true, handFoundHysteresis: 1 });
+  const sdk = new GestureSDK({ twoHanded: true, handFoundHysteresis: 1, staticHysteresis: 1 });
   const gestureEvents: any[] = [];
 
   sdk.on("gesture", (e: any) => gestureEvents.push(e));
@@ -150,7 +150,7 @@ console.log("\n--- Test 3: Only right hand present ---");
 // ==========================================================================
 console.log("\n--- Test 4: Only left hand present ---");
 {
-  const sdk = new GestureSDK({ twoHanded: true, handFoundHysteresis: 1 });
+  const sdk = new GestureSDK({ twoHanded: true, handFoundHysteresis: 1, staticHysteresis: 1 });
   const gestureEvents: any[] = [];
 
   sdk.on("gesture", (e: any) => gestureEvents.push(e));
@@ -173,7 +173,7 @@ console.log("\n--- Test 4: Only left hand present ---");
 // ==========================================================================
 console.log("\n--- Test 5: onFrame fires per visible hand ---");
 {
-  const sdk = new GestureSDK({ twoHanded: true, handFoundHysteresis: 1 });
+  const sdk = new GestureSDK({ twoHanded: true, handFoundHysteresis: 1, staticHysteresis: 1 });
   const features: FrameFeatures[] = [];
 
   sdk.onFrame((f) => features.push(f));
@@ -202,7 +202,7 @@ console.log("\n--- Test 5: onFrame fires per visible hand ---");
 // ==========================================================================
 console.log("\n--- Test 6: HandCoordination when both hands visible ---");
 {
-  const sdk = new GestureSDK({ twoHanded: true, handFoundHysteresis: 1 });
+  const sdk = new GestureSDK({ twoHanded: true, handFoundHysteresis: 1, staticHysteresis: 1 });
   const features: FrameFeatures[] = [];
 
   sdk.onFrame((f) => features.push(f));
@@ -249,7 +249,7 @@ console.log("\n--- Test 6: HandCoordination when both hands visible ---");
 // ==========================================================================
 console.log("\n--- Test 7: No coordination with single hand ---");
 {
-  const sdk = new GestureSDK({ twoHanded: true, handFoundHysteresis: 1 });
+  const sdk = new GestureSDK({ twoHanded: true, handFoundHysteresis: 1, staticHysteresis: 1 });
   const features: FrameFeatures[] = [];
 
   sdk.onFrame((f) => features.push(f));
@@ -269,7 +269,7 @@ console.log("\n--- Test 7: No coordination with single hand ---");
 // ==========================================================================
 console.log("\n--- Test 8: processFrame backward compat ---");
 {
-  const sdk = new GestureSDK({ handFoundHysteresis: 1 });
+  const sdk = new GestureSDK({ handFoundHysteresis: 1, staticHysteresis: 1 });
   const gestureEvents: any[] = [];
 
   sdk.on("gesture", (e: any) => gestureEvents.push(e));

@@ -49,9 +49,7 @@ export { evaluateSwipeLeft, evaluateSwipeRight, classifySwipe } from "./gestures
 export { evaluateClick, classifyClick } from "./gestures/dynamic/click";
 
 // --- Low-level API & Trajectory Tooling ---
-export { DynamicGestureEngine } from "./gestures/dynamic/index";
-export { FrameBuffer, computeTrajectory } from "./gestures/dynamic/index";
-export { DepthPushEngine } from "./gestures/dynamic/index";
+export { DynamicGestureEngine, FrameBuffer, computeTrajectory, DepthPushEngine } from "./gestures/dynamic/index";
 export type { DepthPushEngineEvent } from "./gestures/dynamic/index";
 export type { Trajectory, Direction } from "./gestures/dynamic/trajectory";
 

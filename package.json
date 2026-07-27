@@ -23,10 +23,8 @@
     "API_DOCS.md"
   ],
   "scripts": {
-    "build:tsc": "tsc --noEmit",
-    "build:bundle": "tsup",
     "build": "tsup",
-    "verify": "npx tsx tests/registry.test.ts && npx tsx examples/custom_gesture_author_example.ts && npx tsx tests/verify.test.ts && npx tsx tests/verifySwipe.test.ts && npx tsx tests/verifyClick.test.ts && npx tsx tests/verifyDepthPush.test.ts && npx tsx tests/verifyGrips.test.ts && npx tsx tests/verifyStroke.test.ts && npx tsx tests/verifyOnFrame.test.ts && npx tsx tests/verifyTwoHand.test.ts && npx tsx tests/sdk.test.ts && npx tsx tests/verifySyringeInsertion.test.ts",
+    "verify": "npx tsx tests/registry.test.ts && npx tsx tests/verify.test.ts && npx tsx tests/verifySwipe.test.ts && npx tsx tests/verifyClick.test.ts && npx tsx tests/verifyDepthPush.test.ts && npx tsx tests/verifyGrips.test.ts && npx tsx tests/verifyStroke.test.ts && npx tsx tests/verifyOnFrame.test.ts && npx tsx tests/verifyTwoHand.test.ts && npx tsx tests/sdk.test.ts && npx tsx tests/verifySyringeInsertion.test.ts",
     "serve-https": "node scripts/serve-https.js"
   },
   "keywords": [

@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MudraJS - Interactive 3D Box Scene</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- 1. MediaPipe CDN Dependencies -->
+    <script
+      src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"
+      crossorigin="anonymous"
+    ></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"
+      crossorigin="anonymous"
+    ></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"
+      crossorigin="anonymous"
+    ></script>
+
+    <!-- 2. Three.js for 3D Rendering -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <!-- 3. MudraJS SDK -->
+    <script src="../gesture-sdk/dist/mudra.umd.js"></script>
+
+    <style>
+      :root {
+        --bg-color: #0b0f19;
+        --card-bg: rgba(18, 24, 38, 0.75);
+        --accent-cyan: #00f2fe;
+        --accent-purple: #7f00ff;
+        --accent-green: #10b981;
+        --accent-coral: #ff4b2b;
+        --text-primary: #f3f4f6;
+        --text-secondary: #9ca3af;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: 'Outfit', sans-serif;
+        background-color: var(--bg-color);
+        color: var(--text-primary);
+        overflow: hidden;
+        width: 100vw;
+        height: 100vh;
+      }
+
+      /* 3D Canvas container */
+      #canvas-container {
+        width: 100%;
+        height: 100%;
+        position: absolute;
+        top: 0;
+        left: 0;
+        z-index: 1;
+      }
+
+      /* Floating Header */
+      header {
+        position: absolute;
+        top: 20px;
+        left: 20px;
+        z-index: 10;
+        background: var(--card-bg);
+        backdrop-filter: blur(16px);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 16px;
+        padding: 16px 24px;
+        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+      }
+
+      header h1 {
+        font-size: 1.4rem;
+        font-weight: 700;
+        background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      header p {
+        font-size: 0.85rem;
+        color: var(--text-secondary);
+        margin-top: 4px;
+      }
+
+      /* Webcam & Tracking Panel (Bottom Left) */
+      .webcam-panel {
+        position: absolute;
+        bottom: 20px;
+        left: 20px;
+        z-index: 10;
+        background: var(--card-bg);
+        backdrop-filter: blur(16px);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 16px;
+        padding: 12px;
+        width: 260px;
+        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+      }
+
+      .webcam-wrapper {
+        position: relative;
+        width: 100%;
+        height: 160px;
+        border-radius: 12px;
+        overflow: hidden;
+        background: #000;
+      }
+
+      video {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transform: scaleX(-1);
+      }
+
+      /* Gesture Badge Overlay */
+      .gesture-badge {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        background: rgba(0, 0, 0, 0.65);
+        backdrop-filter: blur(8px);
+        padding: 4px 10px;
+        border-radius: 20px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--accent-cyan);
+        border: 1px solid rgba(0, 242, 254, 0.3);
+      }
+
+      /* Control Legend Panel (Top Right) */
+      .legend-panel {
+        position: absolute;
+        top: 20px;
+        right: 20px;
+        z-index: 10;
+        background: var(--card-bg);
+        backdrop-filter: blur(16px);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 16px;
+        padding: 20px;
+        width: 300px;
+        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+      }
+
+      .legend-panel h3 {
+        font-size: 1rem;
+        font-weight: 600;
+        margin-bottom: 12px;
+        color: var(--text-primary);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        padding-bottom: 8px;
+      }
+
+      .legend-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 10px;
+        font-size: 0.85rem;
+      }
+
+      .legend-item:last-child {
+        margin-bottom: 0;
+      }
+
+      .legend-key {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 600;
+        color: var(--accent-cyan);
+      }
+
+      .legend-val {
+        color: var(--text-secondary);
+      }
+
+      /* Realtime Status Log (Bottom Right) */
+      .status-panel {
+        position: absolute;
+        bottom: 20px;
+        right: 20px;
+        z-index: 10;
+        background: var(--card-bg);
+        backdrop-filter: blur(16px);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 16px;
+        padding: 16px;
+        width: 300px;
+        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+      }
+
+      .status-title {
+        font-size: 0.8rem;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: var(--text-secondary);
+        margin-bottom: 6px;
+      }
+
+      .status-event {
+        font-size: 1.1rem;
+        font-weight: 700;
+        color: var(--accent-green);
+        min-height: 28px;
+      }
+
+      .metrics-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-top: 10px;
+        font-size: 0.75rem;
+      }
+
+      .metric-box {
+        background: rgba(255, 255, 255, 0.04);
+        padding: 6px 10px;
+        border-radius: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.05);
+      }
+
+      .metric-label {
+        color: var(--text-secondary);
+      }
+
+      .metric-value {
+        font-weight: 600;
+        color: var(--text-primary);
+        margin-top: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- 3D WebGL Canvas Container -->
+    <div id="canvas-container"></div>
+
+    <!-- Header -->
+    <header>
+      <h1>🧊 MudraJS 3D Scene</h1>
+      <p>Interactive 3D Box controlled via Hand Gestures</p>
+    </header>
+
+    <!-- Control Legend -->
+    <div class="legend-panel">
+      <h3>🎮 Gesture 3D Controls</h3>
+      <div class="legend-item">
+        <span class="legend-key">🤌 Pinch / Pincer</span>
+        <span class="legend-val">Grab & Move Box</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-key">✋ Open Palm</span>
+        <span class="legend-val">Reset Box Position</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-key">✊ Fist</span>
+        <span class="legend-val">Shrink & Color Change</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-key">⬅️ / ➡️ Swipe</span>
+        <span class="legend-val">Spin 3D Box 90°</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-key">👇 Click / Push</span>
+        <span class="legend-val">Pulse & Scale Bounce</span>
+      </div>
+    </div>
+
+    <!-- Live Webcam Feed Panel -->
+    <div class="webcam-panel">
+      <div class="webcam-wrapper">
+        <video id="video" autoplay playsinline></video>
+        <div class="gesture-badge" id="badge">Tracking...</div>
+      </div>
+    </div>
+
+    <!-- Live Event Status HUD -->
+    <div class="status-panel">
+      <div class="status-title">Active Gesture</div>
+      <div class="status-event" id="status">Waiting for hand...</div>
+      <div class="metrics-grid">
+        <div class="metric-box">
+          <div class="metric-label">Box Position (X, Y)</div>
+          <div class="metric-value" id="pos-val">0.0, 0.0</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Tool / Tilt Angle</div>
+          <div class="metric-value" id="angle-val">0.0°</div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // Destructure SDK exports
+      const { GestureSDK, MediaPipeSource } = Mudra;
+
+      // DOM Elements
+      const statusEl = document.getElementById('status');
+      const badgeEl = document.getElementById('badge');
+      const posValEl = document.getElementById('pos-val');
+      const angleValEl = document.getElementById('angle-val');
+
+      // --- THREE.JS 3D SCENE SETUP ---
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0b0f19);
+
+      // Add ambient fog for depth aesthetics
+      scene.fog = new THREE.FogExp2(0x0b0f19, 0.05);
+
+      const camera = new THREE.PerspectiveCamera(
+        60,
+        window.innerWidth / window.innerHeight,
+        0.1,
+        1000,
+      );
+      camera.position.set(0, 0, 6);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setPixelRatio(window.devicePixelRatio);
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      // --- LIGHTING ---
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+      scene.add(ambientLight);
+
+      const mainLight = new THREE.DirectionalLight(0x00f2fe, 1.2);
+      mainLight.position.set(5, 5, 5);
+      mainLight.castShadow = true;
+      mainLight.shadow.mapSize.width = 1024;
+      mainLight.shadow.mapSize.height = 1024;
+      scene.add(mainLight);
+
+      const accentLight = new THREE.PointLight(0x7f00ff, 2, 10);
+      accentLight.position.set(-4, -2, 2);
+      scene.add(accentLight);
+
+      // Grid Floor
+      const gridHelper = new THREE.GridHelper(20, 20, 0x00f2fe, 0x1f293d);
+      gridHelper.position.y = -2.5;
+      scene.add(gridHelper);
+
+      // --- 3D INTERACTIVE BOX CREATION ---
+      const boxGeometry = new THREE.BoxGeometry(1.8, 1.8, 1.8);
+      const boxMaterial = new THREE.MeshStandardMaterial({
+        color: 0x00f2fe,
+        metalness: 0.3,
+        roughness: 0.2,
+        wireframe: false,
+      });
+
+      const box = new THREE.Mesh(boxGeometry, boxMaterial);
+      box.castShadow = true;
+      box.receiveShadow = true;
+      box.position.set(0, 0, 0);
+      scene.add(box);
+
+      // Wireframe overlay for glass/tech aesthetic
+      const wireframeGeo = new THREE.WireframeGeometry(boxGeometry);
+      const wireframeMat = new THREE.LineBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.3,
+      });
+      const wireframeMesh = new THREE.LineSegments(wireframeGeo, wireframeMat);
+      box.add(wireframeMesh);
+
+      // Smooth Animation Targets
+      let targetPos = { x: 0, y: 0, z: 0 };
+      let targetRotationY = 0;
+      let targetScale = 1.0;
+      let targetColor = new THREE.Color(0x00f2fe);
+
+      // --- MUDRA JS SDK INITIALIZATION ---
+      const sdk = new GestureSDK({
+        staticHysteresis: 3,
+        staticDebounceMs: 300,
+        bufferWindowMs: 600,
+        cooldownMs: 600,
+        minConfidence: 0.65,
+        twoHanded: true,
+      });
+
+      // 1. Gesture Event Handlers
+      sdk.on('OpenPalm', (e) => {
+        statusEl.innerText = `✋ OpenPalm (${e.handedness})`;
+        badgeEl.innerText = 'Open Palm';
+        targetPos.x = 0;
+        targetPos.y = 0;
+        targetPos.z = 0;
+        targetScale = 1.0;
+        targetColor.setHex(0x10b981); // Emerald Green
+      });
+
+      sdk.on('Fist', (e) => {
+        statusEl.innerText = `✊ Fist (${e.handedness})`;
+        badgeEl.innerText = 'Fist';
+        targetScale = 0.65;
+        targetColor.setHex(0xff4b2b); // Vibrant Coral / Red
+      });
+
+      sdk.on('Pinch', (e) => {
+        statusEl.innerText = `🤌 Pinch (${e.handedness})`;
+        badgeEl.innerText = 'Pinching Box';
+        targetColor.setHex(0x7f00ff); // Purple
+      });
+
+      sdk.on('PincerGrip', (e) => {
+        statusEl.innerText = `💉 Pincer Grip (${e.handedness})`;
+        badgeEl.innerText = 'Precision Grip';
+        targetColor.setHex(0x7f00ff);
+      });
+
+      sdk.on('SwipeLeft', (e) => {
+        statusEl.innerText = `⬅️ Swipe Left (${e.handedness})`;
+        badgeEl.innerText = 'Spin Left';
+        targetRotationY -= Math.PI / 2; // 90 degree spin left
+      });
+
+      sdk.on('SwipeRight', (e) => {
+        statusEl.innerText = `➡️ Swipe Right (${e.handedness})`;
+        badgeEl.innerText = 'Spin Right';
+        targetRotationY += Math.PI / 2; // 90 degree spin right
+      });
+
+      sdk.on('Click', (e) => {
+        statusEl.innerText = `👇 Click (${e.handedness})`;
+        badgeEl.innerText = 'Air Click';
+        // Pulse effect
+        box.scale.set(1.4, 1.4, 1.4);
+      });
+
+      let latestLandmarks = null;
+
+      // Track latest hand landmarks from events
+      sdk.on('gesture', (e) => {
+        if (e.landmarks && e.landmarks.length >= 21) {
+          latestLandmarks = e.landmarks;
+        }
+      });
+
+      sdk.on('handLost', () => {
+        statusEl.innerText = 'Hand lost';
+        badgeEl.innerText = 'Searching...';
+        targetColor.setHex(0x00f2fe);
+        latestLandmarks = null;
+      });
+
+      // 2. Realtime Continuous Hand Metrics (Position & Tilt)
+      sdk.onFrame((features) => {
+        // Update status metrics UI
+        posValEl.innerText = `${box.position.x.toFixed(1)}, ${box.position.y.toFixed(1)}`;
+        angleValEl.innerText = `${features.toolAngle ? features.toolAngle.toFixed(0) : 0}°`;
+
+        // Grab & Drag box freely across 3D space when holding Pinch or PincerGrip
+        if (
+          (features.gripType === 'Pinch' || features.gripType === 'PincerGrip') &&
+          latestLandmarks
+        ) {
+          // Index tip (landmark 8) or palm center (landmark 9)
+          const handX = latestLandmarks[8].x;
+          const handY = latestLandmarks[8].y;
+
+          // Map normalized webcam coordinates [0, 1] to 3D world space [-4 to 4, -3 to 3]
+          // Note: (0.5 - handX) accounts for mirrored video camera feel
+          const mappedX = (0.5 - handX) * 9;
+          const mappedY = (0.5 - handY) * 6;
+
+          targetPos.x = mappedX;
+          targetPos.y = mappedY;
+          targetPos.z = features.depth * 4; // Push box forward/back in Z depth
+
+          // Rotate box slightly based on hand tilt angle
+          box.rotation.z = features.toolAngle * (Math.PI / 180) * 0.5;
+        }
+      });
+
+      // Connect Camera Feed
+      const videoElement = document.getElementById('video');
+      const source = new MediaPipeSource(sdk, {
+        videoElement,
+        drawSkeleton: true,
+        maxHands: 2,
+      });
+
+      source.start().then(() => {
+        statusEl.innerText = 'Ready! Show hand';
+      });
+
+      // --- ANIMATION LOOP ---
+      const clock = new THREE.Clock();
+
+      function animate() {
+        requestAnimationFrame(animate);
+
+        const delta = clock.getDelta();
+
+        // Idle slow rotation
+        box.rotation.x += 0.3 * delta;
+        box.rotation.y += (targetRotationY - box.rotation.y) * 0.1;
+
+        // Smooth Interpolation (Lerp) for position, scale, and color
+        box.position.x += (targetPos.x - box.position.x) * 0.1;
+        box.position.y += (targetPos.y - box.position.y) * 0.1;
+        box.position.z += (targetPos.z - box.position.z) * 0.1;
+
+        box.scale.x += (targetScale - box.scale.x) * 0.1;
+        box.scale.y += (targetScale - box.scale.y) * 0.1;
+        box.scale.z += (targetScale - box.scale.z) * 0.1;
+
+        boxMaterial.color.lerp(targetColor, 0.08);
+
+        renderer.render(scene, camera);
+      }
+
+      animate();
+
+      // Handle Window Resize
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+    </script>
+  </body>
+</html>

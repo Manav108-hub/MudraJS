@@ -83,7 +83,7 @@ export class HandPipeline {
   constructor(handedness: "Left" | "Right", options: GestureSDKOptions = {}) {
     this.handedness = handedness;
     this.staticDebounceMs = options.staticDebounceMs ?? 300;
-    this.staticHysteresis = options.staticHysteresis ?? 1;
+    this.staticHysteresis = options.staticHysteresis ?? 3;
     this.minConfidence = options.minConfidence ?? 0.5;
     this.handFoundThreshold = options.handFoundHysteresis ?? 3;
     this.handLostThreshold = options.handLostHysteresis ?? 5;
@@ -204,7 +204,7 @@ export class HandPipeline {
 
     // --- Dynamic gesture classification ---
     const frame: HandFrame = { landmarks, timestamp, handedness: this.handedness };
-    const dynamicResults = this.dynamicEngine.processFrame(frame, rawStaticGesture);
+    const dynamicResults = this.dynamicEngine.processFrame(frame, this.lastStaticGesture);
 
     for (const result of dynamicResults) {
       const evt = this.buildDynamicEvent(result, timestamp, landmarks);

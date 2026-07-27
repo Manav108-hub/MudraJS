@@ -5,6 +5,7 @@ import {
   Landmark,
 } from "../types";
 import { Trajectory } from "../gestures/dynamic/trajectory";
+import type { FrameBuffer } from "../gestures/dynamic/frameBuffer";
 
 /**
  * Registry for managing static and dynamic gesture classifiers.
@@ -84,13 +85,13 @@ export class GestureRegistry {
     return classifier(landmarks);
   }
 
-  /** Evaluates a registered dynamic gesture against a trajectory. */
-  evaluateDynamic(name: string, trajectory: Trajectory): GestureResult {
+  /** Evaluates a registered dynamic gesture against a trajectory and buffer. */
+  evaluateDynamic(name: string, trajectory: Trajectory, buffer?: FrameBuffer): GestureResult {
     const config = this.dynamicGestures.get(name);
     if (!config) {
       return { detected: false, confidence: 0 };
     }
-    return config.evaluate(trajectory);
+    return config.evaluate(trajectory, buffer);
   }
 
   /** Returns all registered static gestures as a read-only map. */

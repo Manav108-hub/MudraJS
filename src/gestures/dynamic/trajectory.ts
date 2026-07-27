@@ -60,7 +60,28 @@ export function computeTrajectory(frames: readonly HandFrame[]): Trajectory | nu
   const dy = last.y - first.y;
   const dz = last.z - first.z;
   const netDistance = distance(first, last);
-  const speed = netDistance / (durationMs / 1000);
+
+  // Overall average speed
+  const overallSpeed = netDistance / (durationMs / 1000);
+
+  // Burst speed over active motion window (last 250ms) to detect swipes preceded by stationary holds
+  let burstSpeed = overallSpeed;
+  if (frames.length >= 3) {
+    const recentWindowMs = 250;
+    const lastTimestamp = frames[frames.length - 1].timestamp;
+    let burstStartIdx = frames.length - 1;
+    while (burstStartIdx > 0 && (lastTimestamp - frames[burstStartIdx].timestamp) < recentWindowMs) {
+      burstStartIdx--;
+    }
+    const burstFirst = referencePoint(frames[burstStartIdx]);
+    const burstDt = (lastTimestamp - frames[burstStartIdx].timestamp) / 1000;
+    if (burstDt > 0) {
+      const burstDist = distance(burstFirst, last);
+      burstSpeed = burstDist / burstDt;
+    }
+  }
+
+  const speed = Math.max(overallSpeed, burstSpeed);
 
   const direction: Direction =
     Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up";

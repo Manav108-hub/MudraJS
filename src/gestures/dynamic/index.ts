@@ -1,7 +1,6 @@
 import { HandFrame, DynamicGestureName, DepthPushConfig, StrokeConfig, StaticGestureName } from "../../types";
 import { FrameBuffer } from "./frameBuffer";
 import { DynamicGestureStateMachine } from "./stateMachine";
-import { classifySwipe } from "./swipe";
 import { classifyClick } from "./click";
 import { DepthPushEngine, DepthPushEngineEvent } from "./depthPush";
 import { classifyStroke, resolveStrokeConfig, StrokeResult } from "./stroke";
@@ -10,7 +9,6 @@ import { defaultRegistry } from "../../registry/GestureRegistry";
 import "../builtins";
 import { computeTrajectory } from "./trajectory";
 
-export type { DynamicGestureName, StaticGestureName } from "../../types";
 export { FrameBuffer } from "./frameBuffer";
 export { computeTrajectory } from "./trajectory";
 export type { Trajectory, Direction } from "./trajectory";
@@ -60,6 +58,8 @@ export class DynamicGestureEngine {
   private customTemplates?: StaticGestureTemplate[];
   /** Tracks whether a valid grip was active on the previous frame. */
   private previousGripActive: boolean = false;
+  /** Tracks the previous static grip to detect posture transitions. */
+  private lastGrip: StaticGestureName | null = null;
 
   constructor(
     bufferWindowMs: number = 600,
@@ -83,6 +83,13 @@ export class DynamicGestureEngine {
    * - Zero or more DepthPush lifecycle events (independent of cooldown)
    */
   processFrame(frame: HandFrame, currentGrip?: StaticGestureName | null): DynamicEngineResult[] {
+    // Detect posture transitions: if transitioning between two distinct active grips (e.g. OpenPalm -> Fist), flush frame buffer
+    const normalizedGrip = currentGrip ?? null;
+    if (this.lastGrip != null && normalizedGrip != null && normalizedGrip !== this.lastGrip) {
+      this.buffer.clear();
+    }
+    this.lastGrip = normalizedGrip;
+
     this.buffer.push(frame);
     const results: DynamicEngineResult[] = [];
 
@@ -91,7 +98,7 @@ export class DynamicGestureEngine {
       const trajectory = computeTrajectory(this.buffer.getFrames());
       if (trajectory) {
         for (const [name, config] of defaultRegistry.getAllDynamicGestures()) {
-          const res = config.evaluate(trajectory);
+          const res = config.evaluate(trajectory, this.buffer);
           if (res.detected) {
             this.stateMachine.markFired(frame.timestamp);
             this.buffer.clear();

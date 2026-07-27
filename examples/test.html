@@ -2,6 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>MudraJS - Test Page</title>
 
     <!-- 1. MediaPipe CDN Dependencies -->
@@ -19,25 +20,288 @@
     ></script>
 
     <!-- 2. MudraJS UMD Bundle -->
-    <script src="../dist/mudra.umd.js"></script>
+    <script src="../gesture-sdk/dist/mudra.umd.js"></script>
+
+    <style>
+      :root {
+        --bg-main: #0f172a;
+        --card-bg: #1e293b;
+        --accent: #38bdf8;
+        --accent-glow: rgba(56, 189, 248, 0.15);
+        --text-primary: #f8fafc;
+        --text-secondary: #94a3b8;
+        --border-color: rgba(255, 255, 255, 0.1);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: 0;
+        background: linear-gradient(135deg, #0f172a 0%, #020617 100%);
+        color: var(--text-primary);
+        font-family:
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      header {
+        padding: 16px 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid var(--border-color);
+        background: rgba(15, 23, 42, 0.8);
+        backdrop-filter: blur(8px);
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 700;
+        background: linear-gradient(to right, #38bdf8, #818cf8);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+
+      .status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 4px 12px;
+        border-radius: 9999px;
+        background: rgba(56, 189, 248, 0.1);
+        border: 1px solid rgba(56, 189, 248, 0.3);
+        font-size: 13px;
+        color: var(--accent);
+      }
+
+      .status-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background-color: #eab308;
+        display: inline-block;
+      }
+
+      .status-dot.active {
+        background-color: #22c55e;
+        box-shadow: 0 0 8px #22c55e;
+      }
+
+      main {
+        flex: 1;
+        display: flex;
+        gap: 20px;
+        padding: 20px;
+        max-width: 1400px;
+        width: 100%;
+        margin: 0 auto;
+        min-height: 0;
+      }
+
+      .video-panel {
+        flex: 0 0 640px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .stage-container {
+        position: relative;
+        width: 640px;
+        height: 480px;
+        border-radius: 12px;
+        overflow: hidden;
+        background: #000;
+        border: 1px solid var(--border-color);
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+      }
+
+      video {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transform: scaleX(-1);
+      }
+
+      .log-panel {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        background: var(--card-bg);
+        border-radius: 12px;
+        border: 1px solid var(--border-color);
+        overflow: hidden;
+        min-height: 0;
+      }
+
+      .log-header {
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--border-color);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: rgba(0, 0, 0, 0.2);
+      }
+
+      .log-title {
+        font-weight: 600;
+        font-size: 14px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--text-secondary);
+      }
+
+      .btn-clear {
+        background: transparent;
+        border: 1px solid var(--border-color);
+        color: var(--text-secondary);
+        padding: 4px 10px;
+        border-radius: 6px;
+        font-size: 12px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+      }
+
+      .btn-clear:hover {
+        background: rgba(255, 255, 255, 0.05);
+        color: var(--text-primary);
+      }
+
+      .log-content {
+        flex: 1;
+        overflow-y: auto;
+        padding: 12px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        scroll-behavior: smooth;
+      }
+
+      .log-entry {
+        padding: 10px 14px;
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.03);
+        border: 1px solid rgba(255, 255, 255, 0.05);
+        font-size: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        animation: fadeIn 0.2s ease-out;
+      }
+
+      .log-entry.status {
+        background: var(--accent-glow);
+        border-color: rgba(56, 189, 248, 0.3);
+        color: var(--accent);
+      }
+
+      .log-time {
+        font-size: 11px;
+        color: var(--text-secondary);
+        margin-left: 8px;
+      }
+
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(4px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      @media (max-width: 900px) {
+        body {
+          overflow: auto;
+          height: auto;
+        }
+
+        main {
+          flex-direction: column;
+        }
+
+        .video-panel {
+          flex: none;
+          width: 100%;
+        }
+
+        .stage-container {
+          width: 100%;
+          height: auto;
+          aspect-ratio: 4 / 3;
+        }
+
+        .log-panel {
+          height: 300px;
+        }
+      }
+    </style>
   </head>
   <body>
-    <h1>MudraJS Test Page</h1>
-    <video
-      id="video"
-      autoplay
-      playsinline
-      style="width: 480px; height: 360px"
-    ></video>
-    <div id="log">Waiting for camera...</div>
+    <header>
+      <h1>MudraJS Test Page</h1>
+      <div class="status-pill">
+        <span class="status-dot" id="statusDot"></span>
+        <span id="statusText">Connecting...</span>
+      </div>
+    </header>
+
+    <main>
+      <div class="video-panel">
+        <div class="stage-container">
+          <video id="video" autoplay playsinline></video>
+        </div>
+      </div>
+
+      <div class="log-panel">
+        <div class="log-header">
+          <span class="log-title">Triggered Gestures</span>
+          <button class="btn-clear" onclick="clearLogs()">Clear Log</button>
+        </div>
+        <div id="log" class="log-content">
+          <div class="log-entry status">
+            <span>Waiting for camera...</span>
+          </div>
+        </div>
+      </div>
+    </main>
 
     <script>
       // 1. Destructure SDK tools and finger helper functions
       const { GestureSDK, MediaPipeSource, isFingerExtended, isFingerCurled } =
         Mudra;
 
-      function log(msg) {
-        document.getElementById("log").innerHTML += `<div>${msg}</div>`;
+      function log(msg, isStatus = false) {
+        const logContainer = document.getElementById("log");
+        const timeStr = new Date().toLocaleTimeString();
+
+        const entry = document.createElement("div");
+        entry.className = `log-entry ${isStatus ? "status" : ""}`;
+        entry.innerHTML = `
+                <span>${msg}</span>
+                <span class="log-time">${timeStr}</span>
+              `;
+
+        logContainer.appendChild(entry);
+        logContainer.scrollTop = logContainer.scrollHeight;
+      }
+
+      function clearLogs() {
+        document.getElementById("log").innerHTML = "";
       }
 
       // 2. REGISTER YOUR CUSTOM STATIC GESTURE ("ThumbsUp")
@@ -59,11 +323,81 @@
         return { detected: false, confidence: 0 };
       });
 
+      Mudra.defaultRegistry.registerDynamicGesture("SwipeUp", {
+        evaluate: (trajectory) => {
+          const isUp = trajectory.direction === "up";
+          const isFast = trajectory.speed >= 0.8;
+          const isStraight = trajectory.straightness >= 0.7;
+          const isSignificant = Math.abs(trajectory.displacement.y) >= 0.2;
+          if (isUp && isFast && isStraight && isSignificant) {
+            return { detected: true, confidence: 0.9 };
+          }
+          return { detected: false, confidence: 0 };
+        },
+      });
+      Mudra.defaultRegistry.registerDynamicGesture("SwipeDown", {
+        evaluate: (trajectory) => {
+          const isDown = trajectory.direction === "down";
+          const isFast = trajectory.speed >= 0.8;
+          const isStraight = trajectory.straightness >= 0.7;
+          const isSignificant = Math.abs(trajectory.displacement.y) >= 0.2;
+          if (isDown && isFast && isStraight && isSignificant) {
+            return { detected: true, confidence: 0.9 };
+          }
+          return { detected: false, confidence: 0 };
+        },
+      });
+      // Register custom Wave gesture (Peak-to-Trough Oscillation)
+      Mudra.defaultRegistry.registerDynamicGesture("Wave", {
+        evaluate: (trajectory, buffer) => {
+          if (!buffer) return { detected: false, confidence: 0 };
+          const frames = buffer.getFrames();
+          if (frames.length < 6) return { detected: false, confidence: 0 };
+
+          // 1. Hand shape guard: check if fingers are open
+          const latestLm = frames[frames.length - 1].landmarks;
+          const isIndexExtended = Mudra.isFingerExtended(latestLm, "index");
+          const isMiddleExtended = Mudra.isFingerExtended(latestLm, "middle");
+          if (!isIndexExtended && !isMiddleExtended) {
+            return { detected: false, confidence: 0 }; // Reject closed fist waving
+          }
+
+          // 2. Track wrist X positions
+          const xs = frames.map((f) => f.landmarks[0].x);
+
+          // 3. Detect prominent direction reversals (peaks & troughs)
+          const peaks = [];
+          for (let i = 1; i < xs.length - 1; i++) {
+            const isLocalMax = xs[i] >= xs[i - 1] && xs[i] >= xs[i + 1];
+            const isLocalMin = xs[i] <= xs[i - 1] && xs[i] <= xs[i + 1];
+            if (isLocalMax || isLocalMin) {
+              if (
+                peaks.length === 0 ||
+                Math.abs(xs[i] - peaks[peaks.length - 1]) >= 0.04
+              ) {
+                peaks.push(xs[i]);
+              }
+            }
+          }
+
+          // Require at least 3 peaks (Left -> Right -> Left or Right -> Left -> Right)
+          if (peaks.length >= 3) {
+            const confidence = Math.min(1.0, 0.7 + peaks.length * 0.08);
+            return {
+              detected: true,
+              confidence: Math.round(confidence * 100) / 100,
+            };
+          }
+
+          return { detected: false, confidence: 0 };
+        },
+      });
+
       // 3. Create GestureSDK instance
       const sdk = new GestureSDK({
         bufferWindowMs: 600,
-        cooldownMs: 200,
-        minConfidence: 0.5,
+        cooldownMs: 600,
+        minConfidence: 0.65,
         twoHanded: true,
       });
 
@@ -76,6 +410,9 @@
       sdk.on("Peace Sign", (e) => log(`✌️ Peace Sign ${e.handedness}`));
       sdk.on("SwipeLeft", (e) => log(`⬅️ SwipeLeft on ${e.handedness} hand`));
       sdk.on("SwipeRight", (e) => log(`➡️ SwipeRight on ${e.handedness} hand`));
+      sdk.on("SwipeUp", (e) => log(`⬆️ SwipeUp on ${e.handedness} hand`));
+      sdk.on("SwipeDown", (e) => log(`⬇️ SwipeDown on ${e.handedness} hand`));
+      sdk.on("Wave", (e) => log(`👋 Wave on ${e.handedness} hand`));
 
       // 5. Connect to camera with built-in skeleton overlay
       const videoElement = document.getElementById("video");
@@ -85,7 +422,11 @@
         maxHands: 2,
       });
 
-      source.start().then(() => log("✅ Camera & Custom Gesture active!"));
+      source.start().then(() => {
+        document.getElementById("statusDot").classList.add("active");
+        document.getElementById("statusText").textContent = "Camera Active";
+        log("✅ Camera & Custom Gesture active!", true);
+      });
     </script>
   </body>
 </html>

@@ -23,6 +23,15 @@ export function evaluateClick(buffer: FrameBuffer): GestureResult {
   const frames = buffer.getFrames();
   if (frames.length < 4) return { detected: false, confidence: 0 };
 
+  // Wrist movement filter: reject Click if the entire hand/wrist is moving across the screen (e.g. waving or swiping)
+  const wristFirst = frames[0].landmarks[0];
+  const wristLast = frames[frames.length - 1].landmarks[0];
+  const wristDx = Math.abs(wristLast.x - wristFirst.x);
+  const wristDy = Math.abs(wristLast.y - wristFirst.y);
+  if (wristDx > 0.12 || wristDy > 0.12) {
+    return { detected: false, confidence: 0 };
+  }
+
   // --- Path A: Z-depth push & pull (Forward Air Tap) ---
   const rawIndexDz = frames.map((f) => f.landmarks[5].z - f.landmarks[8].z);
   const rawMiddleDz = frames.map((f) => f.landmarks[9].z - f.landmarks[12].z);
@@ -56,7 +65,7 @@ export function evaluateClick(buffer: FrameBuffer): GestureResult {
     const middlePushDiff = middlePeakDz - middleStartDz;
 
     // Co-movement filter: index finger must push forward more than middle finger
-    if (pushDiff >= 0.035 && pullDiff >= 0.035 && pushDiff - middlePushDiff >= 0.03) {
+    if (pushDiff >= 0.05 && pullDiff >= 0.04 && pushDiff - middlePushDiff >= 0.03) {
       isZClick = true;
       zConfidence = Math.min(1.0, Math.max(0.6, pushDiff * 15));
     }
@@ -87,7 +96,7 @@ export function evaluateClick(buffer: FrameBuffer): GestureResult {
     const yDip = maxY - startY;
     const yReturn = maxY - endY;
 
-    if (yDip >= 0.03 && yReturn >= 0.02) {
+    if (yDip >= 0.05 && yReturn >= 0.035) {
       isYClick = true;
       yConfidence = Math.min(1.0, Math.max(0.6, yDip * 15));
     }
