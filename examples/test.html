@@ -393,6 +393,23 @@
         },
       });
 
+      // Register Custom Two-Hand Gesture (Double High Five)
+      Mudra.defaultRegistry.registerTwoHandGesture("DoubleHighFive", {
+        evaluate: (buffer) => {
+          const frames = buffer.getFrames();
+          const valid = frames.filter((f) => f.left && f.right);
+          if (valid.length < 3) return { detected: false, confidence: 0 };
+          const last = valid[valid.length - 1];
+          // Check if both hands are elevated in upper section of frame (y < 0.40)
+          const leftY = (last.left.landmarks[0].y + last.left.landmarks[9].y) / 2;
+          const rightY = (last.right.landmarks[0].y + last.right.landmarks[9].y) / 2;
+          if (leftY < 0.40 && rightY < 0.40) {
+            return { detected: true, confidence: 0.95 };
+          }
+          return { detected: false, confidence: 0 };
+        },
+      });
+
       // 3. Create GestureSDK instance
       const sdk = new GestureSDK({
         bufferWindowMs: 600,
@@ -413,6 +430,16 @@
       sdk.on("SwipeUp", (e) => log(`⬆️ SwipeUp on ${e.handedness} hand`));
       sdk.on("SwipeDown", (e) => log(`⬇️ SwipeDown on ${e.handedness} hand`));
       sdk.on("Wave", (e) => log(`👋 Wave on ${e.handedness} hand`));
+      sdk.on("Clap", () => log(`👏 Clap detected (Both hands)`));
+      sdk.on("Stretch", () =>
+        log(`↔️ Stretch / Zoom In detected (Both hands)`),
+      );
+      sdk.on("Compress", () =>
+        log(`↕️ Compress / Zoom Out detected (Both hands)`),
+      );
+      sdk.on("DoubleHighFive", () =>
+        log(`🙌 Double High Five detected (Both hands)`),
+      );
 
       // 5. Connect to camera with built-in skeleton overlay
       const videoElement = document.getElementById("video");
@@ -422,11 +449,18 @@
         maxHands: 2,
       });
 
-      source.start().then(() => {
-        document.getElementById("statusDot").classList.add("active");
-        document.getElementById("statusText").textContent = "Camera Active";
-        log("✅ Camera & Custom Gesture active!", true);
-      });
+      source
+        .start()
+        .then(() => {
+          document.getElementById("statusDot").classList.add("active");
+          document.getElementById("statusText").textContent = "Camera Active";
+          log("✅ Camera & Custom Gesture active!", true);
+        })
+        .catch((err) => {
+          document.getElementById("statusText").textContent = "Camera Error";
+          log(`❌ Camera error: ${err.message || err}`, true);
+          console.error("MediaPipeSource start error:", err);
+        });
     </script>
   </body>
 </html>

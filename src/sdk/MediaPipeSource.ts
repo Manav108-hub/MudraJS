@@ -60,7 +60,8 @@ export class MediaPipeSource {
   private camera: any = null;
   private running = false;
   private canvasElement: HTMLCanvasElement | null = null;
-  private autoCreatedCanvas = false;
+  /** Track whether we created the canvas (so we can remove it on stop). */
+  private ownedCanvas: HTMLCanvasElement | null = null;
 
   constructor(sdk: GestureSDK, options: MediaPipeSourceOptions) {
     this.sdk = sdk;
@@ -147,7 +148,11 @@ export class MediaPipeSource {
       this.hands = null;
     }
 
-    if (this.canvasElement) {
+    if (this.ownedCanvas) {
+      this.ownedCanvas.remove();
+      this.ownedCanvas = null;
+      this.canvasElement = null;
+    } else if (this.canvasElement) {
       const ctx = this.canvasElement.getContext("2d");
       if (ctx) {
         ctx.clearRect(0, 0, this.canvasElement.width, this.canvasElement.height);
@@ -222,7 +227,7 @@ export class MediaPipeSource {
 
     container.appendChild(canvas);
     this.canvasElement = canvas;
-    this.autoCreatedCanvas = true;
+    this.ownedCanvas = canvas;
   }
 
   private renderSkeleton(results: any): void {
@@ -355,16 +360,27 @@ export class MediaPipeSource {
     }
 
     for (const src of scripts) {
-      if (document.querySelector(`script[src="${src}"]`)) continue;
-      await new Promise<void>((resolve, reject) => {
-        const el = document.createElement("script");
-        el.src = src;
-        el.crossOrigin = "anonymous";
-        el.onload = () => resolve();
-        el.onerror = () =>
-          reject(new Error(`Failed to load MediaPipe script: ${src}`));
-        document.head.appendChild(el);
-      });
+      if (!document.querySelector(`script[src="${src}"]`)) {
+        await new Promise<void>((resolve, reject) => {
+          const el = document.createElement("script");
+          el.src = src;
+          el.crossOrigin = "anonymous";
+          el.onload = () => resolve();
+          el.onerror = () =>
+            reject(new Error(`Failed to load MediaPipe script: ${src}`));
+          document.head.appendChild(el);
+        });
+      }
+    }
+
+    // Wait until Hands and Camera global constructors are available
+    const maxWaitMs = 10000;
+    const startTime = Date.now();
+    while (typeof Hands === "undefined" || typeof Camera === "undefined") {
+      if (Date.now() - startTime > maxWaitMs) {
+        throw new Error("Timeout loading MediaPipe CDN scripts. Please check internet connection.");
+      }
+      await new Promise((r) => setTimeout(r, 50));
     }
   }
 }

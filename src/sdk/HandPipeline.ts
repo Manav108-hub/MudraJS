@@ -2,7 +2,6 @@ import {
   Landmark,
   HandFrame,
   GestureEvent,
-  DepthPushEvent,
   StrokeEvent,
   FrameFeatures,
   StaticGestureName,
@@ -17,14 +16,6 @@ import { DynamicGestureEngine, DynamicEngineResult } from "../gestures/dynamic";
 import { defaultRegistry } from "../registry/GestureRegistry";
 import { angleBetweenVectors, subtract, Vec3 } from "../utils/vectorMath";
 
-/** DepthPush lifecycle event names — these carry a depth field. */
-const DEPTH_PUSH_EVENTS = new Set<DynamicGestureName>([
-  "insertionStart",
-  "insertionComplete",
-  "withdrawal",
-  "withdrawalComplete",
-]);
-
 /** Stroke event names — these carry trajectory data. */
 const STROKE_EVENTS = new Set<DynamicGestureName>([
   "strokeStart",
@@ -38,7 +29,7 @@ const STROKE_EVENTS = new Set<DynamicGestureName>([
 export interface HandPipelineEvent {
   type: "static" | "staticClear" | "dynamic" | "handFound" | "handLost";
   gesture?: GestureName | DynamicGestureName;
-  event?: GestureEvent | DepthPushEvent | StrokeEvent;
+  event?: GestureEvent | StrokeEvent;
   handedness: "Left" | "Right";
 }
 
@@ -55,11 +46,9 @@ export class HandPipeline {
   private dynamicEngine: DynamicGestureEngine;
   private customTemplates?: StaticGestureTemplate[];
 
-  // Static gesture debouncing & hysteresis
-  private staticDebounceMs: number;
+  // Static gesture hysteresis
   private staticHysteresis: number;
   private lastStaticGesture: StaticGestureName | null = null;
-  private lastStaticFiredAt: number = 0;
   private pendingStaticGesture: StaticGestureName | null = null;
   private pendingStaticCount: number = 0;
   private latestRawStaticGesture: StaticGestureName | null = null;
@@ -82,7 +71,6 @@ export class HandPipeline {
 
   constructor(handedness: "Left" | "Right", options: GestureSDKOptions = {}) {
     this.handedness = handedness;
-    this.staticDebounceMs = options.staticDebounceMs ?? 300;
     this.staticHysteresis = options.staticHysteresis ?? 3;
     this.minConfidence = options.minConfidence ?? 0.5;
     this.handFoundThreshold = options.handFoundHysteresis ?? 3;
@@ -93,7 +81,6 @@ export class HandPipeline {
     this.dynamicEngine = new DynamicGestureEngine(
       options.bufferWindowMs ?? 600,
       options.cooldownMs ?? 700,
-      options.depthPushConfig,
       options.strokeConfig,
       this.customTemplates,
     );
@@ -165,7 +152,6 @@ export class HandPipeline {
 
         if (this.pendingStaticCount >= this.staticHysteresis) {
           this.lastStaticGesture = rawStaticGesture;
-          this.lastStaticFiredAt = timestamp;
           this.pendingStaticGesture = null;
           this.pendingStaticCount = 0;
 
@@ -183,12 +169,9 @@ export class HandPipeline {
       }
     } else {
       if (this.lastStaticGesture !== null) {
-        if (this.pendingStaticGesture === null) {
-          this.pendingStaticGesture = null;
-          this.pendingStaticCount = 1;
-        } else {
-          this.pendingStaticCount++;
-        }
+        // Count consecutive frames with no gesture detected for clearing hysteresis
+        this.pendingStaticGesture = null;
+        this.pendingStaticCount++;
 
         if (this.pendingStaticCount >= this.staticHysteresis) {
           events.push({ type: "staticClear", handedness: this.handedness });
@@ -268,7 +251,6 @@ export class HandPipeline {
   reset(): void {
     this.dynamicEngine.reset();
     this.lastStaticGesture = null;
-    this.lastStaticFiredAt = 0;
     this.handPresent = false;
     this.consecutivePresent = 0;
     this.consecutiveAbsent = 0;
@@ -304,17 +286,7 @@ export class HandPipeline {
     result: DynamicEngineResult,
     timestamp: number,
     landmarks: Landmark[],
-  ): GestureEvent | DepthPushEvent | StrokeEvent {
-    if (DEPTH_PUSH_EVENTS.has(result.gesture)) {
-      return {
-        gesture: result.gesture,
-        timestamp,
-        landmarks,
-        handedness: this.handedness,
-        depth: result.depth ?? 0,
-      } as DepthPushEvent;
-    }
-
+  ): GestureEvent | StrokeEvent {
     if (STROKE_EVENTS.has(result.gesture)) {
       return {
         gesture: result.gesture,

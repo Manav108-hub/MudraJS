@@ -2,18 +2,21 @@ import {
   GestureResult,
   StaticGestureClassifier,
   DynamicGestureConfig,
+  TwoHandGestureConfig,
   Landmark,
 } from "../types";
 import { Trajectory } from "../gestures/dynamic/trajectory";
 import type { FrameBuffer } from "../gestures/dynamic/frameBuffer";
+import type { TwoHandBuffer } from "../gestures/dynamic/twoHandBuffer";
 
 /**
- * Registry for managing static and dynamic gesture classifiers.
+ * Registry for managing static, dynamic, and two-hand gesture classifiers.
  * Enforces unique gesture registration and explicit override syntax.
  */
 export class GestureRegistry {
   private staticGestures = new Map<string, StaticGestureClassifier>();
   private dynamicGestures = new Map<string, DynamicGestureConfig>();
+  private twoHandGestures = new Map<string, TwoHandGestureConfig>();
 
   /**
    * Registers a new static gesture classifier.
@@ -42,15 +45,49 @@ export class GestureRegistry {
   }
 
   /**
-   * Deliberately replaces an existing gesture (static or dynamic) or adds a new one.
+   * Registers a new two-hand gesture classifier.
+   * Throws an error if a gesture with the given name is already registered.
    */
-  overrideGesture(name: string, entry: StaticGestureClassifier | DynamicGestureConfig): void {
+  registerTwoHandGesture(name: string, config: TwoHandGestureConfig): void {
+    if (this.hasGesture(name)) {
+      throw new Error(
+        `[GestureRegistry] Gesture '${name}' is already registered. Use overrideTwoHandGesture('${name}', config) for deliberate replacement.`,
+      );
+    }
+    this.twoHandGestures.set(name, config);
+  }
+
+  /** Registers or replaces a dynamic gesture config. */
+  overrideDynamicGesture(name: string, config: DynamicGestureConfig): void {
+    this.staticGestures.delete(name);
+    this.twoHandGestures.delete(name);
+    this.dynamicGestures.set(name, config);
+  }
+
+  /** Registers or replaces a two-hand gesture config. */
+  overrideTwoHandGesture(name: string, config: TwoHandGestureConfig): void {
+    this.staticGestures.delete(name);
+    this.dynamicGestures.delete(name);
+    this.twoHandGestures.set(name, config);
+  }
+
+  /**
+   * Deliberately replaces an existing gesture (static, dynamic, or two-hand) or adds a new one.
+   */
+  overrideGesture(name: string, entry: StaticGestureClassifier | DynamicGestureConfig | TwoHandGestureConfig): void {
     if (typeof entry === "function") {
       this.dynamicGestures.delete(name);
+      this.twoHandGestures.delete(name);
       this.staticGestures.set(name, entry);
-    } else {
+    } else if ("evaluate" in entry) {
       this.staticGestures.delete(name);
-      this.dynamicGestures.set(name, entry);
+      if (this.twoHandGestures.has(name)) {
+        this.dynamicGestures.delete(name);
+        this.twoHandGestures.set(name, entry as TwoHandGestureConfig);
+      } else {
+        this.twoHandGestures.delete(name);
+        this.dynamicGestures.set(name, entry as DynamicGestureConfig);
+      }
     }
   }
 
@@ -64,16 +101,26 @@ export class GestureRegistry {
     return this.dynamicGestures.get(name);
   }
 
-  /** Checks if a gesture (static or dynamic) is registered. */
+  /** Gets a registered two-hand gesture config by name. */
+  getTwoHandGesture(name: string): TwoHandGestureConfig | undefined {
+    return this.twoHandGestures.get(name);
+  }
+
+  /** Checks if a gesture (static, dynamic, or two-hand) is registered. */
   hasGesture(name: string): boolean {
-    return this.staticGestures.has(name) || this.dynamicGestures.has(name);
+    return (
+      this.staticGestures.has(name) ||
+      this.dynamicGestures.has(name) ||
+      this.twoHandGestures.has(name)
+    );
   }
 
   /** Removes a registered gesture by name. Returns true if found and removed. */
   unregisterGesture(name: string): boolean {
     const staticRemoved = this.staticGestures.delete(name);
     const dynamicRemoved = this.dynamicGestures.delete(name);
-    return staticRemoved || dynamicRemoved;
+    const twoHandRemoved = this.twoHandGestures.delete(name);
+    return staticRemoved || dynamicRemoved || twoHandRemoved;
   }
 
   /** Evaluates a registered static gesture against landmarks. */
@@ -94,6 +141,15 @@ export class GestureRegistry {
     return config.evaluate(trajectory, buffer);
   }
 
+  /** Evaluates a registered two-hand gesture against a TwoHandBuffer. */
+  evaluateTwoHand(name: string, buffer: TwoHandBuffer): GestureResult {
+    const config = this.twoHandGestures.get(name);
+    if (!config) {
+      return { detected: false, confidence: 0 };
+    }
+    return config.evaluate(buffer);
+  }
+
   /** Returns all registered static gestures as a read-only map. */
   getAllStaticGestures(): ReadonlyMap<string, StaticGestureClassifier> {
     return this.staticGestures;
@@ -104,10 +160,16 @@ export class GestureRegistry {
     return this.dynamicGestures;
   }
 
+  /** Returns all registered two-hand gestures as a read-only map. */
+  getAllTwoHandGestures(): ReadonlyMap<string, TwoHandGestureConfig> {
+    return this.twoHandGestures;
+  }
+
   /** Clears all registered gestures. */
   clear(): void {
     this.staticGestures.clear();
     this.dynamicGestures.clear();
+    this.twoHandGestures.clear();
   }
 }
 

@@ -14,16 +14,14 @@ export type {
   GestureResult,
   StaticGestureClassifier,
   DynamicGestureConfig,
+  TwoHandGestureConfig,
   StaticGestureName,
   DynamicGestureName,
+  TwoHandGestureName,
   GestureName,
   GestureEvent,
-  DepthPushEvent,
-  DepthPushConfig,
   StrokeConfig,
   StrokeEvent,
-  SyringeInsertionConfig,
-  SyringeInsertionEvent,
   FrameFeatures,
   TwoHandFrame,
   HandCoordination,
@@ -47,20 +45,15 @@ export {
 export type { StaticGestureTemplate } from "./gestures/static/templates";
 export { evaluateSwipeLeft, evaluateSwipeRight, classifySwipe } from "./gestures/dynamic/swipe";
 export { evaluateClick, classifyClick } from "./gestures/dynamic/click";
+export { evaluateClap, evaluateStretch, evaluateCompress } from "./gestures/dynamic/twoHand";
+export { TwoHandBuffer } from "./gestures/dynamic/twoHandBuffer";
+export { TwoHandEngine } from "./gestures/dynamic/twoHandEngine";
 
 // --- Low-level API & Trajectory Tooling ---
-export { DynamicGestureEngine, FrameBuffer, computeTrajectory, DepthPushEngine } from "./gestures/dynamic/index";
-export type { DepthPushEngineEvent } from "./gestures/dynamic/index";
+export { DynamicGestureEngine, FrameBuffer, computeTrajectory } from "./gestures/dynamic/index";
 export type { Trajectory, Direction } from "./gestures/dynamic/trajectory";
 
 // --- Utilities (for advanced users extending the SDK) ---
 export { isFingerExtended, isFingerCurled, getAllFingerStates } from "./utils/fingerState";
 export type { FingerName } from "./utils/fingerState";
 export { distance, angleAt, palmSize } from "./utils/geometry";
-
-// --- Syringe Insertion module ---
-export { isPrecisionGrip } from "./gestures/static/isPrecisionGrip";
-export { SyringeInsertionStateMachine } from "./gestures/dynamic/syringeInsertion";
-export type { SyringeInsertionCallbacks } from "./gestures/dynamic/syringeInsertion";
-export { computeHandRelativeTrajectory } from "./gestures/dynamic/handRelativeTrajectory";
-export type { HandRelativeTrajectory } from "./gestures/dynamic/handRelativeTrajectory";

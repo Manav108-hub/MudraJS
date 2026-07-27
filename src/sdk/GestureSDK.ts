@@ -4,9 +4,11 @@ import {
   TwoHandFrame,
   HandCoordination,
   GestureSDKOptions,
+  GestureEvent,
   LANDMARK,
 } from "../types";
 import { HandPipeline, HandPipelineEvent } from "./HandPipeline";
+import { TwoHandEngine } from "../gestures/dynamic/twoHandEngine";
 import { EventEmitter } from "./EventEmitter";
 import { distance3D } from "../utils/vectorMath";
 
@@ -40,6 +42,7 @@ const STEADY_VELOCITY_THRESHOLD = 0.3;
 export class GestureSDK extends EventEmitter {
   private primaryPipeline: HandPipeline;
   private secondaryPipeline: HandPipeline | null = null;
+  private twoHandEngine: TwoHandEngine | null = null;
   private twoHanded: boolean;
   private options: GestureSDKOptions;
 
@@ -54,9 +57,10 @@ export class GestureSDK extends EventEmitter {
     // Primary pipeline: handles "Right" hand in single-hand mode
     this.primaryPipeline = new HandPipeline("Right", options);
 
-    // Secondary pipeline: only created in two-hand mode
+    // Secondary pipeline and 2-hand engine: only created in two-hand mode
     if (this.twoHanded) {
       this.secondaryPipeline = new HandPipeline("Left", options);
+      this.twoHandEngine = new TwoHandEngine(options.bufferWindowMs, options.cooldownMs);
     }
   }
 
@@ -124,6 +128,21 @@ export class GestureSDK extends EventEmitter {
       frame.right?.confidence,
     );
     this.emitPipelineEvents(rightEvents);
+
+    // Process two-hand dynamic gestures (Clap, Stretch, Compress, custom 2-hand gestures)
+    if (this.twoHandEngine) {
+      const twoHandResults = this.twoHandEngine.processFrame(frame);
+      for (const res of twoHandResults) {
+        const lm = frame.right?.landmarks ?? frame.left?.landmarks ?? [];
+        const evt: GestureEvent = {
+          gesture: res.gesture,
+          timestamp: frame.timestamp,
+          landmarks: lm,
+        };
+        this.emit(res.gesture, evt);
+        this.emit("gesture", evt);
+      }
+    }
 
     // onFrame: emit features for each visible hand, with coordination data
     const leftLm = frame.left?.landmarks;
@@ -199,6 +218,9 @@ export class GestureSDK extends EventEmitter {
     this.primaryPipeline.reset();
     if (this.secondaryPipeline) {
       this.secondaryPipeline.reset();
+    }
+    if (this.twoHandEngine) {
+      this.twoHandEngine.reset();
     }
   }
 

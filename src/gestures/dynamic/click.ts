@@ -23,6 +23,11 @@ export function evaluateClick(buffer: FrameBuffer): GestureResult {
   const frames = buffer.getFrames();
   if (frames.length < 4) return { detected: false, confidence: 0 };
 
+  // Validate all frames have at least 21 landmarks
+  if (frames.some((f) => !f.landmarks || f.landmarks.length < 21)) {
+    return { detected: false, confidence: 0 };
+  }
+
   // Wrist movement filter: reject Click if the entire hand/wrist is moving across the screen (e.g. waving or swiping)
   const wristFirst = frames[0].landmarks[0];
   const wristLast = frames[frames.length - 1].landmarks[0];

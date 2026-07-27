@@ -264,23 +264,31 @@
       <h3>🎮 Gesture 3D Controls</h3>
       <div class="legend-item">
         <span class="legend-key">🤌 Pinch / Pincer</span>
-        <span class="legend-val">Grab & Move Box</span>
+        <span class="legend-val">Grab & Drag 3D Box</span>
       </div>
       <div class="legend-item">
-        <span class="legend-key">✋ Open Palm</span>
-        <span class="legend-val">Reset Box Position</span>
+        <span class="legend-key">✋ Open Palm / Fist</span>
+        <span class="legend-val">Reset / Shrink Box</span>
       </div>
       <div class="legend-item">
-        <span class="legend-key">✊ Fist</span>
-        <span class="legend-val">Shrink & Color Change</span>
-      </div>
-      <div class="legend-item">
-        <span class="legend-key">⬅️ / ➡️ Swipe</span>
+        <span class="legend-key">⬅️ / ➡️ / ⬆️ / ⬇️</span>
         <span class="legend-val">Spin 3D Box 90°</span>
       </div>
       <div class="legend-item">
-        <span class="legend-key">👇 Click / Push</span>
-        <span class="legend-val">Pulse & Scale Bounce</span>
+        <span class="legend-key">👋 Wave</span>
+        <span class="legend-val">Rainbow Pulse</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-key">👏 Clap</span>
+        <span class="legend-val">Flash & Reset Origin</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-key">↔️ / ↕️ Stretch / Compress</span>
+        <span class="legend-val">Zoom In / Out 3D Box</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-key">🙌 Double High Five</span>
+        <span class="legend-val">Golden Aura Pulse</span>
       </div>
     </div>
 
@@ -389,8 +397,86 @@
       // Smooth Animation Targets
       let targetPos = { x: 0, y: 0, z: 0 };
       let targetRotationY = 0;
+      let targetRotationX = 0;
       let targetScale = 1.0;
       let targetColor = new THREE.Color(0x00f2fe);
+
+      // --- REGISTER CUSTOM DYNAMIC & TWO-HAND GESTURES ---
+      Mudra.defaultRegistry.registerDynamicGesture("SwipeUp", {
+        evaluate: (trajectory) => {
+          if (
+            trajectory.direction === "up" &&
+            trajectory.speed >= 0.7 &&
+            trajectory.straightness >= 0.7 &&
+            Math.abs(trajectory.displacement.y) >= 0.2
+          ) {
+            return { detected: true, confidence: 0.9 };
+          }
+          return { detected: false, confidence: 0 };
+        },
+      });
+
+      Mudra.defaultRegistry.registerDynamicGesture("SwipeDown", {
+        evaluate: (trajectory) => {
+          if (
+            trajectory.direction === "down" &&
+            trajectory.speed >= 0.7 &&
+            trajectory.straightness >= 0.7 &&
+            Math.abs(trajectory.displacement.y) >= 0.2
+          ) {
+            return { detected: true, confidence: 0.9 };
+          }
+          return { detected: false, confidence: 0 };
+        },
+      });
+
+      Mudra.defaultRegistry.registerDynamicGesture("Wave", {
+        evaluate: (trajectory, buffer) => {
+          if (!buffer) return { detected: false, confidence: 0 };
+          const frames = buffer.getFrames();
+          if (frames.length < 6) return { detected: false, confidence: 0 };
+          const latestLm = frames[frames.length - 1].landmarks;
+          if (
+            !Mudra.isFingerExtended(latestLm, "index") &&
+            !Mudra.isFingerExtended(latestLm, "middle")
+          ) {
+            return { detected: false, confidence: 0 };
+          }
+          const xs = frames.map((f) => f.landmarks[0].x);
+          const peaks = [];
+          for (let i = 1; i < xs.length - 1; i++) {
+            const isLocalMax = xs[i] >= xs[i - 1] && xs[i] >= xs[i + 1];
+            const isLocalMin = xs[i] <= xs[i - 1] && xs[i] <= xs[i + 1];
+            if (isLocalMax || isLocalMin) {
+              if (
+                peaks.length === 0 ||
+                Math.abs(xs[i] - peaks[peaks.length - 1]) >= 0.04
+              ) {
+                peaks.push(xs[i]);
+              }
+            }
+          }
+          if (peaks.length >= 3) {
+            return { detected: true, confidence: 0.9 };
+          }
+          return { detected: false, confidence: 0 };
+        },
+      });
+
+      Mudra.defaultRegistry.registerTwoHandGesture("DoubleHighFive", {
+        evaluate: (buffer) => {
+          const frames = buffer.getFrames();
+          const valid = frames.filter((f) => f.left && f.right);
+          if (valid.length < 3) return { detected: false, confidence: 0 };
+          const last = valid[valid.length - 1];
+          const leftY = (last.left.landmarks[0].y + last.left.landmarks[9].y) / 2;
+          const rightY = (last.right.landmarks[0].y + last.right.landmarks[9].y) / 2;
+          if (leftY < 0.40 && rightY < 0.40) {
+            return { detected: true, confidence: 0.95 };
+          }
+          return { detected: false, confidence: 0 };
+        },
+      });
 
       // --- MUDRA JS SDK INITIALIZATION ---
       const sdk = new GestureSDK({
@@ -442,6 +528,58 @@
         statusEl.innerText = `➡️ Swipe Right (${e.handedness})`;
         badgeEl.innerText = 'Spin Right';
         targetRotationY += Math.PI / 2; // 90 degree spin right
+      });
+
+      sdk.on('SwipeUp', (e) => {
+        statusEl.innerText = `⬆️ Swipe Up (${e.handedness})`;
+        badgeEl.innerText = 'Spin Up';
+        targetRotationX -= Math.PI / 2;
+      });
+
+      sdk.on('SwipeDown', (e) => {
+        statusEl.innerText = `⬇️ Swipe Down (${e.handedness})`;
+        badgeEl.innerText = 'Spin Down';
+        targetRotationX += Math.PI / 2;
+      });
+
+      sdk.on('Wave', (e) => {
+        statusEl.innerText = `👋 Wave (${e.handedness})`;
+        badgeEl.innerText = 'Rainbow Pulse!';
+        targetColor.setHex(0xf43f5e); // Hot Pink
+        targetScale = 1.35;
+        setTimeout(() => { targetScale = 1.0; }, 400);
+      });
+
+      sdk.on('Clap', () => {
+        statusEl.innerText = '👏 Clap (Both Hands)';
+        badgeEl.innerText = 'Flash & Reset!';
+        targetColor.setHex(0xffffff); // White Flash
+        targetScale = 1.7;
+        targetPos = { x: 0, y: 0, z: 0 };
+        targetRotationX = 0;
+        targetRotationY = 0;
+        setTimeout(() => { targetScale = 1.0; targetColor.setHex(0x00f2fe); }, 500);
+      });
+
+      sdk.on('Stretch', () => {
+        statusEl.innerText = '↔️ Stretch (Both Hands)';
+        badgeEl.innerText = 'Zooming In';
+        targetScale = Math.min(2.5, targetScale + 0.35);
+      });
+
+      sdk.on('Compress', () => {
+        statusEl.innerText = '↕️ Compress (Both Hands)';
+        badgeEl.innerText = 'Zooming Out';
+        targetScale = Math.max(0.4, targetScale - 0.35);
+      });
+
+      sdk.on('DoubleHighFive', () => {
+        statusEl.innerText = '🙌 Double High Five!';
+        badgeEl.innerText = 'Golden Aura!';
+        targetColor.setHex(0xfacc15); // Golden Yellow
+        targetPos = { x: 0, y: 0, z: 0 };
+        targetScale = 1.5;
+        setTimeout(() => { targetScale = 1.0; }, 600);
       });
 
       sdk.on('Click', (e) => {
@@ -516,8 +654,8 @@
 
         const delta = clock.getDelta();
 
-        // Idle slow rotation
-        box.rotation.x += 0.3 * delta;
+        // Smooth rotation along X and Y axes
+        box.rotation.x += (targetRotationX - box.rotation.x) * 0.1 + 0.1 * delta;
         box.rotation.y += (targetRotationY - box.rotation.y) * 0.1;
 
         // Smooth Interpolation (Lerp) for position, scale, and color

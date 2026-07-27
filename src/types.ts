@@ -1,3 +1,5 @@
+import type { TwoHandBuffer } from "./gestures/dynamic/twoHandBuffer";
+
 /**
  * A single hand landmark point, as produced by MediaPipe Hands.
  * x, y are normalized [0, 1] relative to image width/height.
@@ -64,23 +66,25 @@ export interface DynamicGestureConfig {
   cooldownMs?: number;
 }
 
+/** Two-hand gesture evaluator configuration. */
+export interface TwoHandGestureConfig {
+  evaluate: (buffer: TwoHandBuffer) => GestureResult;
+  cooldownMs?: number;
+}
+
 /** Static gesture names recognized by the SDK. */
 export type StaticGestureName = "OpenPalm" | "Fist" | "Peace Sign" | "Shoot" | "Point" | "Pinch" | "PincerGrip" | "ThreeFingerGrip" | (string & {});
+
+/** Two-hand gesture names recognized by the SDK. */
+export type TwoHandGestureName = "Clap" | "Stretch" | "Compress" | (string & {});
 
 /** Dynamic gesture names recognized by the SDK. */
 export type DynamicGestureName =
   | "SwipeLeft"
   | "SwipeRight"
   | "Click"
-  | "insertionStart"
-  | "insertionComplete"
-  | "withdrawal"
-  | "withdrawalComplete"
   | "strokeStart"
   | "strokeComplete"
-  | "syringeProgress"
-  | "syringeComplete"
-  | "syringeCancel"
   | (string & {});
 
 /** Any gesture the SDK can emit. */
@@ -140,33 +144,6 @@ export interface GestureEvent {
   handedness?: "Left" | "Right";
 }
 
-/** Extended event payload for DepthPush lifecycle events, includes current depth. */
-export interface DepthPushEvent extends GestureEvent {
-  /** Current relative Z-depth value (knuckle.z - tip.z) at the moment the event fired. */
-  depth: number;
-}
-
-/**
- * Configuration for the DepthPush engine.
- * All fields are optional — sensible defaults are used for standard "Click" detection.
- */
-export interface DepthPushConfig {
-  /** Landmark index for the tracking finger's knuckle (MCP). Default: 5 (INDEX_MCP) */
-  knuckleLandmark?: number;
-  /** Landmark index for the tracking finger's tip. Default: 8 (INDEX_TIP) */
-  tipLandmark?: number;
-  /** Landmark index for the reference finger's knuckle. Default: 9 (MIDDLE_MCP) */
-  refKnuckleLandmark?: number;
-  /** Landmark index for the reference finger's tip. Default: 12 (MIDDLE_TIP) */
-  refTipLandmark?: number;
-  /** Minimum push amplitude (dz rise from baseline) to trigger insertionComplete. Default: 0.04 */
-  pushThreshold?: number;
-  /** Minimum pull amplitude (dz fall from peak) to trigger withdrawalComplete. Default: 0.04 */
-  pullThreshold?: number;
-  /** Minimum difference between tracking and reference finger push to pass co-movement filter. Default: 0.04 */
-  coMovementDelta?: number;
-}
-
 /**
  * Configuration for the Stroke (gated swipe) engine.
  * A Stroke is lateral hand motion that only fires when a specified static grip
@@ -193,31 +170,6 @@ export interface StrokeEvent extends GestureEvent {
   speed: number;
 }
 
-/**
- * Configuration for the SyringeInsertion engine.
- * All fields are optional — sensible defaults are provided.
- */
-export interface SyringeInsertionConfig {
-  /** Consecutive frames isPrecisionGrip must hold before tracking begins. Default: 5 (~83ms at 60fps) */
-  gripHoldFrames?: number;
-  /** Normalized forward travel distance that represents progress=1.0. Default: 0.30 */
-  maxInsertionDepth?: number;
-  /** Minimum straightness (0-1) for the motion path. Default: 0.85 */
-  minStraightness?: number;
-  /** Minimum speed (normalized units/sec). Default: 0.15 */
-  minSpeed?: number;
-  /** Maximum speed (normalized units/sec). Default: 1.2 */
-  maxSpeed?: number;
-}
-
-/** Extended event payload for SyringeInsertion lifecycle events. */
-export interface SyringeInsertionEvent extends GestureEvent {
-  /** Current insertion progress, normalized 0–1. */
-  progress: number;
-  /** Cancel reason (only present on syringeCancel events). */
-  reason?: "gripLost" | "reversal" | "jitter" | "tooFast" | "tooSlow";
-}
-
 /** All events the SDK can emit, mapped to their callback signatures. */
 export interface SDKEventMap {
   [key: string]: (event: any) => void;
@@ -231,24 +183,17 @@ export interface SDKEventMap {
   SwipeLeft: (event: GestureEvent) => void;
   SwipeRight: (event: GestureEvent) => void;
   Click: (event: GestureEvent) => void;
-  /** DepthPush lifecycle: push motion begins. */
-  insertionStart: (event: DepthPushEvent) => void;
-  /** DepthPush lifecycle: push crossed the configured threshold. */
-  insertionComplete: (event: DepthPushEvent) => void;
-  /** DepthPush lifecycle: pull-back motion begins. */
-  withdrawal: (event: DepthPushEvent) => void;
-  /** DepthPush lifecycle: pull-back completed, cycle reset. */
-  withdrawalComplete: (event: DepthPushEvent) => void;
+  Pinch: (event: GestureEvent) => void;
+  /** Two-hand: both hands clap together. */
+  Clap: (event: GestureEvent) => void;
+  /** Two-hand: both hands stretch apart. */
+  Stretch: (event: GestureEvent) => void;
+  /** Two-hand: both hands compress together. */
+  Compress: (event: GestureEvent) => void;
   /** Stroke lifecycle: gated lateral motion detected, stroke in progress. */
   strokeStart: (event: StrokeEvent) => void;
   /** Stroke lifecycle: gated lateral motion completed. */
   strokeComplete: (event: StrokeEvent) => void;
-  /** SyringeInsertion: continuous progress update (0–1). */
-  syringeProgress: (event: SyringeInsertionEvent) => void;
-  /** SyringeInsertion: insertion reached max depth. */
-  syringeComplete: (event: SyringeInsertionEvent) => void;
-  /** SyringeInsertion: insertion cancelled (grip lost, reversal, etc.). */
-  syringeCancel: (event: SyringeInsertionEvent) => void;
   /** Fires for ANY recognized gesture. */
   gesture: (event: GestureEvent) => void;
   /** Fires when a recognized static gesture is no longer detected (hand returned to neutral). */
@@ -263,8 +208,6 @@ export interface SDKEventMap {
 export interface GestureSDKOptions {
   /** Consecutive frames required to confirm a static gesture transition. Default 2. */
   staticHysteresis?: number;
-  /** Don't re-fire the same static gesture within this window (ms). Default 300. */
-  staticDebounceMs?: number;
   /** Rolling buffer window for dynamic gesture detection (ms). Default 600. */
   bufferWindowMs?: number;
   /** Cooldown after a dynamic gesture fires (ms). Default 700. */
@@ -275,12 +218,8 @@ export interface GestureSDKOptions {
   handFoundHysteresis?: number;
   /** Consecutive frames a hand must be absent before emitting handLost. Default 5. */
   handLostHysteresis?: number;
-  /** Configuration for the DepthPush engine. Enables fine-grained insertion/withdrawal events. */
-  depthPushConfig?: DepthPushConfig;
   /** Configuration for the Stroke (gated swipe) engine. Enables grip-gated lateral motion events. */
   strokeConfig?: StrokeConfig;
-  /** Configuration for the SyringeInsertion engine. Enables precision-grip forward-motion tracking. */
-  syringeInsertionConfig?: SyringeInsertionConfig;
   /** Additional static gesture templates to match against (merged with built-ins).
    *  Allows consumers to inject domain-specific grip definitions without forking the SDK. */
   customTemplates?: Array<{ name: string; vector: number[]; threshold: number }>;

@@ -106,7 +106,9 @@ export function classifyStaticGesture(
     : GESTURE_TEMPLATES;
 
   const pSize = palmSize(landmarks);
-  const tipDistRatio = pSize > 0 ? distance2D(landmarks[LANDMARK.THUMB_TIP], landmarks[LANDMARK.INDEX_TIP]) / pSize : 1.0;
+  if (pSize <= 0) return null;
+
+  const tipDistRatio = distance2D(landmarks[LANDMARK.THUMB_TIP], landmarks[LANDMARK.INDEX_TIP]) / pSize;
 
   let bestMatch: StaticGestureName | null = null;
   let minDistance = Infinity;
