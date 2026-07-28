@@ -16,7 +16,7 @@ Or use the UMD bundle directly in a `<script>` tag:
 <script src="dist/mudra.umd.js"></script>
 <script>
   const sdk = new Mudra.MudraSDK();
-  sdk.on('OpenPalm', (e) => console.log('Palm!'));
+  sdk.on("OpenPalm", (e) => console.log("Palm!"));
 </script>
 ```
 
@@ -27,21 +27,21 @@ Or use the UMD bundle directly in a `<script>` tag:
 The simplest way to get started — `MediaPipeSource` loads MediaPipe from CDN, opens the camera, and pipes landmarks into the SDK automatically:
 
 ```javascript
-import { MudraSDK, MediaPipeSource } from 'mudra.js';
+import { MudraSDK, MediaPipeSource } from "mudra.js";
 
 // 1. Create SDK
 const sdk = new MudraSDK();
 
 // 2. Subscribe to gestures
-sdk.on('OpenPalm',   (e) => console.log('Open Palm!'));
-sdk.on('Fist',       (e) => console.log('Fist!'));
-sdk.on('Click',      (e) => console.log('Air Click!'));
-sdk.on('SwipeLeft',  (e) => console.log('Swipe Left!'));
-sdk.on('SwipeRight', (e) => console.log('Swipe Right!'));
+sdk.on("OpenPalm", (e) => console.log("Open Palm!"));
+sdk.on("Fist", (e) => console.log("Fist!"));
+sdk.on("Click", (e) => console.log("Air Click!"));
+sdk.on("SwipeLeft", (e) => console.log("Swipe Left!"));
+sdk.on("SwipeRight", (e) => console.log("Swipe Right!"));
 
 // 3. Wire up camera + MediaPipe
 const source = new MediaPipeSource(sdk, {
-  videoElement: document.getElementById('video'),
+  videoElement: document.getElementById("video"),
   drawSkeleton: true,
 });
 await source.start();
@@ -53,7 +53,7 @@ If you already have MediaPipe (or any other hand tracker) running:
 
 ```javascript
 const sdk = new MudraSDK();
-sdk.on('gesture', (e) => console.log(e.gesture));
+sdk.on("gesture", (e) => console.log(e.gesture));
 
 // In your MediaPipe onResults callback:
 hands.onResults((results) => {
@@ -62,7 +62,7 @@ hands.onResults((results) => {
       results.multiHandLandmarks[0],
       Date.now(),
       results.multiHandedness?.[0]?.label,
-      results.multiHandedness?.[0]?.score
+      results.multiHandedness?.[0]?.score,
     );
   } else {
     sdk.processFrame(null, Date.now());
@@ -74,45 +74,45 @@ hands.onResults((results) => {
 
 ### Static Gestures (single-frame pose recognition)
 
-| Gesture | What it detects |
-|---------|-----------------|
-| `OpenPalm` | All 5 fingers extended |
-| `Fist` | All 5 fingers curled |
-| `Peace Sign` | Index & Middle extended, Ring & Pinky curled |
-| `Shoot` | Gun shape (Thumb + index extended) |
-| `Point` | Single extended index finger |
-| `Pinch` | Thumb + index pinched together |
-| `PincerGrip` | Thumb + index pinched, middle/ring/pinky curled |
+| Gesture           | What it detects                                   |
+| ----------------- | ------------------------------------------------- |
+| `OpenPalm`        | All 5 fingers extended                            |
+| `Fist`            | All 5 fingers curled                              |
+| `Peace Sign`      | Index & Middle extended, Ring & Pinky curled      |
+| `Shoot`           | Gun shape (Thumb + index extended)                |
+| `Point`           | Single extended index finger                      |
+| `Pinch`           | Thumb + index pinched together                    |
+| `PincerGrip`      | Thumb + index pinched, middle/ring/pinky curled   |
 | `ThreeFingerGrip` | Thumb + index + middle pinched, ring/pinky curled |
 
 ### Dynamic Gestures (multi-frame motion recognition)
 
-| Gesture | What it detects |
-|---------|-----------------|
-| `Click` | Z-depth push-and-pull tapping motion (Air Tap) |
-| `SwipeLeft` | Fast horizontal leftward hand motion |
-| `SwipeRight` | Fast horizontal rightward hand motion |
-| `strokeStart` | Grip-gated lateral motion begins (requires `strokeConfig`) |
+| Gesture          | What it detects                                               |
+| ---------------- | ------------------------------------------------------------- |
+| `Click`          | Z-depth push-and-pull tapping motion (Air Tap)                |
+| `SwipeLeft`      | Fast horizontal leftward hand motion                          |
+| `SwipeRight`     | Fast horizontal rightward hand motion                         |
+| `strokeStart`    | Grip-gated lateral motion begins (requires `strokeConfig`)    |
 | `strokeComplete` | Grip-gated lateral motion completed (requires `strokeConfig`) |
 
 ### Two-Hand Gestures (requires `twoHanded: true`)
 
-| Gesture | What it detects |
-|---------|-----------------|
-| `Clap` | Both hands moving rapidly together |
-| `Stretch` | Both hands spreading apart |
-| `Compress` | Both hands moving together slowly |
+| Gesture    | What it detects                    |
+| ---------- | ---------------------------------- |
+| `Clap`     | Both hands moving rapidly together |
+| `Stretch`  | Both hands spreading apart         |
+| `Compress` | Both hands moving together slowly  |
 
 ### Continuous Data (per-frame stream via `onFrame`)
 
-| Feature | Description |
-|---------|-------------|
-| `gripType` | Currently detected static gesture (or null) |
-| `toolAngle` | Angle between tool axis and reference vector (degrees) |
-| `depth` | Relative Z-depth of index finger |
-| `velocity` | Instantaneous wrist speed (units/sec) |
-| `featureVector` | Raw 5D angle vector for advanced consumers |
-| `coordination` | Two-hand data: inter-hand distance and stabilizing hand steadiness |
+| Feature         | Description                                                        |
+| --------------- | ------------------------------------------------------------------ |
+| `gripType`      | Currently detected static gesture (or null)                        |
+| `toolAngle`     | Angle between tool axis and reference vector (degrees)             |
+| `depth`         | Relative Z-depth of index finger                                   |
+| `velocity`      | Instantaneous wrist speed (units/sec)                              |
+| `featureVector` | Raw 5D angle vector for advanced consumers                         |
+| `coordination`  | Two-hand data: inter-hand distance and stabilizing hand steadiness |
 
 ## How It Works
 
@@ -134,20 +134,22 @@ Camera → MediaPipe Hands → 21 landmarks → MudraJS → Named events
 const sdk = new MudraSDK({ twoHanded: true });
 
 // Static/dynamic events include handedness
-sdk.on('OpenPalm', (e) => {
+sdk.on("OpenPalm", (e) => {
   console.log(`Palm on ${e.handedness} hand`);
 });
 
 // Two-hand gestures
-sdk.on('Clap', (e) => console.log('Clap!'));
-sdk.on('Stretch', (e) => console.log('Stretch!'));
-sdk.on('Compress', (e) => console.log('Compress!'));
+sdk.on("Clap", (e) => console.log("Clap!"));
+sdk.on("Stretch", (e) => console.log("Stretch!"));
+sdk.on("Compress", (e) => console.log("Compress!"));
 
 // Continuous features include coordination data
 sdk.onFrame((f) => {
   if (f.coordination) {
     console.log(`Hands ${f.coordination.interHandDistance.toFixed(2)} apart`);
-    console.log(`Stabilizing hand steady: ${f.coordination.stabilizingHandSteady}`);
+    console.log(
+      `Stabilizing hand steady: ${f.coordination.stabilizingHandSteady}`,
+    );
   }
 });
 
@@ -165,8 +167,8 @@ sdk.processTwoHandFrame({
 const sdk = new MudraSDK({ twoHanded: true });
 
 const source = new MediaPipeSource(sdk, {
-  videoElement: document.getElementById('video'),
-  maxHands: 2,        // MediaPipeSource auto-routes to processTwoHandFrame()
+  videoElement: document.getElementById("video"),
+  maxHands: 2, // MediaPipeSource auto-routes to processTwoHandFrame()
   drawSkeleton: true,
 });
 
@@ -178,10 +180,11 @@ await source.start();
 ### Custom Static Gesture (via Registry)
 
 ```javascript
-import { defaultRegistry } from 'mudra.js';
+import { defaultRegistry } from "mudra.js";
 
-defaultRegistry.registerStaticGesture('ThumbsUp', (landmarks) => {
-  if (!landmarks || landmarks.length < 21) return { detected: false, confidence: 0 };
+defaultRegistry.registerStaticGesture("ThumbsUp", (landmarks) => {
+  if (!landmarks || landmarks.length < 21)
+    return { detected: false, confidence: 0 };
   const thumbUp = landmarks[4].y < landmarks[2].y;
   const indexCurled = landmarks[8].y > landmarks[5].y;
   const middleCurled = landmarks[12].y > landmarks[9].y;
@@ -191,23 +194,26 @@ defaultRegistry.registerStaticGesture('ThumbsUp', (landmarks) => {
   return { detected: false, confidence: 0 };
 });
 
-sdk.on('ThumbsUp', (e) => console.log('Thumbs up!'));
+sdk.on("ThumbsUp", (e) => console.log("Thumbs up!"));
 ```
 
 ### Custom Dynamic Gesture (via Registry)
 
 ```javascript
-defaultRegistry.registerDynamicGesture('FastSliceDown', {
+defaultRegistry.registerDynamicGesture("FastSliceDown", {
   windowMs: 400,
   cooldownMs: 600,
   evaluate: (trajectory) => {
     if (
-      trajectory.direction === 'down' &&
+      trajectory.direction === "down" &&
       trajectory.displacement.y > 0.25 &&
       trajectory.speed >= 1.0 &&
       trajectory.straightness >= 0.8
     ) {
-      return { detected: true, confidence: Math.min(1.0, trajectory.speed / 1.5) };
+      return {
+        detected: true,
+        confidence: Math.min(1.0, trajectory.speed / 1.5),
+      };
     }
     return { detected: false, confidence: 0 };
   },
@@ -217,25 +223,26 @@ defaultRegistry.registerDynamicGesture('FastSliceDown', {
 ### Custom Two-Hand Gesture (via Registry)
 
 ```javascript
-import { defaultRegistry, TwoHandBuffer } from 'mudra.js';
+import { defaultRegistry, TwoHandBuffer } from "mudra.js";
 
-defaultRegistry.registerTwoHandGesture('DoubleHighFive', {
+defaultRegistry.registerTwoHandGesture("DoubleHighFive", {
   cooldownMs: 1000,
   evaluate: (buffer) => {
     const frames = buffer.getFrames();
-    const both = frames.filter(f => f.left && f.right);
+    const both = frames.filter((f) => f.left && f.right);
     if (both.length < 3) return { detected: false, confidence: 0 };
     // Your detection logic here...
     return { detected: true, confidence: 0.9 };
   },
 });
 
-sdk.on('DoubleHighFive', (e) => console.log('High five!'));
+sdk.on("DoubleHighFive", (e) => console.log("High five!"));
 ```
 
 ## API
 
 See **[API_DOCS.md](API_DOCS.md)** for the full reference, including:
+
 - `MudraSDK` — constructor options, `.on()/.off()`, `.onFrame()`, `.processTwoHandFrame()`
 - `MediaPipeSource` — camera + MediaPipe wiring
 - `GestureRegistry` — register/override custom gestures
@@ -255,6 +262,7 @@ npx serve .
 ```
 
 For phone testing (requires HTTPS for camera):
+
 ```bash
 npm run serve-https
 ```
