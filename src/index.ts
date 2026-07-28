@@ -2,10 +2,13 @@
 export { MudraSDK, GestureSDK } from "./sdk/MudraSDK";
 export { MediaPipeSource } from "./sdk/MediaPipeSource";
 export type { MediaPipeSourceOptions } from "./sdk/MediaPipeSource";
+export { MudraRecorder } from "./sdk/MudraRecorder";
 
 // --- Registry & Built-ins ---
 export { GestureRegistry, defaultRegistry } from "./registry/GestureRegistry";
 export { registerBuiltInGestures } from "./gestures/builtins";
+export { SequenceMatcher } from "./utils/SequenceMatcher";
+export type { MudraFile, MudraRecorderOptions, RecorderState, RecorderEventPayload } from "./types/MudraFile";
 
 // --- Types ---
 export type {

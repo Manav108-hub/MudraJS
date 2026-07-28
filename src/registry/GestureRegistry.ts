@@ -5,18 +5,65 @@ import {
   TwoHandGestureConfig,
   Landmark,
 } from "../types";
+import { MudraFile } from "../types/MudraFile";
+import { SequenceMatcher } from "../utils/SequenceMatcher";
+import { extractFeatureVector } from "../gestures/static/index";
 import { Trajectory } from "../gestures/dynamic/trajectory";
 import type { FrameBuffer } from "../gestures/dynamic/frameBuffer";
 import type { TwoHandBuffer } from "../gestures/dynamic/twoHandBuffer";
 
 /**
- * Registry for managing static, dynamic, and two-hand gesture classifiers.
- * Enforces unique gesture registration and explicit override syntax.
+ * Registry for managing static, dynamic, two-hand gesture classifiers,
+ * and declarative .mudra JSON files.
  */
 export class GestureRegistry {
   private staticGestures = new Map<string, StaticGestureClassifier>();
   private dynamicGestures = new Map<string, DynamicGestureConfig>();
   private twoHandGestures = new Map<string, TwoHandGestureConfig>();
+  private mudraFiles = new Map<string, MudraFile>();
+
+  /**
+   * Registers a declarative .mudra file schema (Static or Dynamic).
+   */
+  registerMudraFile(mudraFile: MudraFile): void {
+    if (!mudraFile || !mudraFile.name || !mudraFile.type) {
+      throw new Error("[GestureRegistry] Invalid MudraFile object provided.");
+    }
+    const name = mudraFile.name;
+    this.mudraFiles.set(name, mudraFile);
+
+    if (mudraFile.type === "static") {
+      const classifier: StaticGestureClassifier = (landmarks) =>
+        SequenceMatcher.matchStatic(landmarks, mudraFile);
+      this.overrideGesture(name, classifier);
+    } else if (mudraFile.type === "dynamic") {
+      const config: DynamicGestureConfig = {
+        evaluate: (_trajectory, buffer) => {
+          if (!buffer) return { detected: false, confidence: 0 };
+          const frames = buffer.getFrames();
+          const liveBuffer = frames.map((f) => ({
+            vector: extractFeatureVector(f.landmarks),
+            wrist: f.landmarks[0],
+          }));
+          return SequenceMatcher.matchDynamic(liveBuffer, mudraFile);
+        },
+        windowMs: mudraFile.durationMs || 3000,
+        cooldownMs: 600,
+      };
+      this.overrideDynamicGesture(name, config);
+    }
+  }
+
+  /** Parses a JSON string into a MudraFile and registers it. */
+  registerMudraJSON(jsonString: string): void {
+    const parsed = JSON.parse(jsonString) as MudraFile;
+    this.registerMudraFile(parsed);
+  }
+
+  /** Gets a registered MudraFile by name. */
+  getMudraFile(name: string): MudraFile | undefined {
+    return this.mudraFiles.get(name);
+  }
 
   /**
    * Registers a new static gesture classifier.
