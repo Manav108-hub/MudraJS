@@ -22,8 +22,21 @@ export class SequenceMatcher {
   /**
    * Evaluates a single frame's landmarks against a static .mudra file.
    */
-  static matchStatic(landmarks: Landmark[], mudraFile: MudraFile): { detected: boolean; confidence: number } {
+  static matchStatic(
+    landmarks: Landmark[],
+    mudraFile: MudraFile,
+    handedness?: "Left" | "Right"
+  ): { detected: boolean; confidence: number } {
     if (!landmarks || landmarks.length < 21 || mudraFile.type !== "static" || !mudraFile.data?.length) {
+      return { detected: false, confidence: 0 };
+    }
+
+    if (
+      mudraFile.handedness &&
+      mudraFile.handedness !== "Any" &&
+      handedness &&
+      mudraFile.handedness !== handedness
+    ) {
       return { detected: false, confidence: 0 };
     }
 
@@ -77,7 +90,8 @@ export class SequenceMatcher {
    */
   static matchDynamic(
     liveBuffer: { vector: number[]; wrist: Landmark }[],
-    mudraFile: MudraFile
+    mudraFile: MudraFile,
+    handedness?: "Left" | "Right"
   ): { detected: boolean; confidence: number } {
     if (
       !liveBuffer ||
@@ -85,6 +99,15 @@ export class SequenceMatcher {
       mudraFile.type !== "dynamic" ||
       !mudraFile.data ||
       mudraFile.data.length < 3
+    ) {
+      return { detected: false, confidence: 0 };
+    }
+
+    if (
+      mudraFile.handedness &&
+      mudraFile.handedness !== "Any" &&
+      handedness &&
+      mudraFile.handedness !== handedness
     ) {
       return { detected: false, confidence: 0 };
     }

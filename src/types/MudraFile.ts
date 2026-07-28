@@ -6,6 +6,8 @@ export interface MudraFile {
   version: "1.0";
   name: string;
   type: "static" | "dynamic";
+  /** Which hand the gesture applies to: "Left", "Right", or "Any" (default "Any"). */
+  handedness?: "Left" | "Right" | "Any";
   /**
    * For static: Array containing 1 normalized 5D vector [[i, m, r, p, t]].
    * For dynamic: Array of normalized 5D vectors recorded across sequence frames.
@@ -42,6 +44,8 @@ export interface MudraRecorderOptions {
   recordDurationSec?: number;
   /** Sample rate FPS for dynamic gesture recording. Default 30. */
   sampleFps?: number;
+  /** Target hand ("Left", "Right", or "Any"). Default "Any". */
+  handedness?: "Left" | "Right" | "Any";
 }
 
 export type RecorderState = "idle" | "countdown" | "recording" | "completed";
