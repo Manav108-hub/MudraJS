@@ -48,7 +48,6 @@ export {
 } from "./gestures/static/index";
 export type { StaticGestureTemplate } from "./gestures/static/templates";
 export { evaluateSwipeLeft, evaluateSwipeRight, classifySwipe } from "./gestures/dynamic/swipe";
-export { evaluateClick, classifyClick } from "./gestures/dynamic/click";
 export { evaluateClap, evaluateStretch, evaluateCompress } from "./gestures/dynamic/twoHand";
 export { TwoHandBuffer } from "./gestures/dynamic/twoHandBuffer";
 export { TwoHandEngine } from "./gestures/dynamic/twoHandEngine";

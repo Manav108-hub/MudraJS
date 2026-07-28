@@ -1,7 +1,6 @@
 import { GestureRegistry, defaultRegistry } from "../registry/GestureRegistry";
 import { isOpenPalm, isFist, isPoint, isPinch, isPeaceSign, isShoot } from "./static";
 import { evaluateSwipeLeft, evaluateSwipeRight } from "./dynamic/swipe";
-import { evaluateClick } from "./dynamic/click";
 import { evaluateClap, evaluateStretch, evaluateCompress } from "./dynamic/twoHand";
 
 /**
@@ -28,12 +27,6 @@ export function registerBuiltInGestures(registry: GestureRegistry = defaultRegis
     evaluate: evaluateSwipeRight,
     windowMs: 600,
     cooldownMs: 700,
-  });
-
-  registry.overrideDynamicGesture("Click", {
-    evaluate: (_trajectory, buffer) => (buffer ? evaluateClick(buffer) : { detected: false, confidence: 0 }),
-    windowMs: 600,
-    cooldownMs: 450,
   });
 
   // Built-in Two-Hand Gestures
