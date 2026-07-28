@@ -6,9 +6,18 @@
     <title>MudraJS — Test Page & Custom "Good" Gesture</title>
 
     <!-- 1. MediaPipe CDN Dependencies -->
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"
+      crossorigin="anonymous"
+    ></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"
+      crossorigin="anonymous"
+    ></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"
+      crossorigin="anonymous"
+    ></script>
 
     <!-- 2. MudraJS UMD Bundle -->
     <script src="../gesture-sdk/dist/mudra.umd.js"></script>
@@ -25,12 +34,19 @@
         --border-color: rgba(255, 255, 255, 0.1);
       }
 
-      * { box-sizing: border-box; margin: 0; padding: 0; }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
 
       body {
         background: linear-gradient(135deg, #0b0f19 0%, #020617 100%);
         color: var(--text-primary);
-        font-family: system-ui, -apple-system, sans-serif;
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
         min-height: 100vh;
         display: flex;
         flex-direction: column;
@@ -50,7 +66,11 @@
       h1 {
         font-size: 20px;
         font-weight: 800;
-        background: linear-gradient(to right, var(--accent), var(--accent-purple));
+        background: linear-gradient(
+          to right,
+          var(--accent),
+          var(--accent-purple)
+        );
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
       }
@@ -222,9 +242,7 @@
           <video id="video" autoplay playsinline></video>
         </div>
 
-        <div class="good-badge" id="goodBadge">
-          👍 "Good" Gesture Detected!
-        </div>
+        <div class="good-badge" id="goodBadge">👍 "Good" Gesture Detected!</div>
       </div>
 
       <div class="log-panel">
@@ -271,6 +289,7 @@
       const sdk = new MudraSDK({
         minConfidence: 0.65,
         twoHanded: false,
+        syncLocalStorage: true, // Auto-syncs custom gestures created in Mudra Studio!
       });
 
       // 2. Subscribe to your custom "Good" gesture!
@@ -280,12 +299,17 @@
       });
 
       // 3. Subscribe to built-in gestures
-      sdk.on("OpenPalm", (e) => log(`✋ OpenPalm on ${e.handedness || "hand"}`));
+      sdk.on("OpenPalm", (e) =>
+        log(`✋ OpenPalm on ${e.handedness || "hand"}`),
+      );
       sdk.on("Fist", (e) => log(`✊ Fist on ${e.handedness || "hand"}`));
       sdk.on("Point", (e) => log(`👆 Point on ${e.handedness || "hand"}`));
-      sdk.on("Peace Sign", (e) => log(`✌️ Peace Sign on ${e.handedness || "hand"}`));
+      sdk.on("Peace Sign", (e) =>
+        log(`✌️ Peace Sign on ${e.handedness || "hand"}`),
+      );
       sdk.on("SwipeLeft", (e) => log(`⬅️ SwipeLeft`));
       sdk.on("SwipeRight", (e) => log(`➡️ SwipeRight`));
+      sdk.on("Four", (e) => log(`➡️ Four`));
 
       // 4. Start camera with skeleton overlay helper
       const videoElement = document.getElementById("video");

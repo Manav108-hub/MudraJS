@@ -9,6 +9,8 @@ import {
 import { HandPipeline, HandPipelineEvent } from "./HandPipeline";
 import { EventEmitter } from "./EventEmitter";
 import { distance3D } from "../utils/vectorMath";
+import { defaultRegistry } from "../registry/GestureRegistry";
+import { MudraFile } from "../types/MudraFile";
 
 /** Velocity threshold (normalized units/sec) below which a hand is "steady". */
 const STEADY_VELOCITY_THRESHOLD = 0.3;
@@ -33,6 +35,34 @@ export class MudraSDK extends EventEmitter {
     this.options = options;
     this.twoHanded = options.twoHanded ?? false;
 
+    // Auto-register custom gestures passed in options
+    if (options.gestures && Array.isArray(options.gestures)) {
+      for (const gesture of options.gestures) {
+        if (typeof gesture === "string") {
+          defaultRegistry.registerMudraJSON(gesture);
+        } else if (gesture && typeof gesture === "object") {
+          defaultRegistry.registerMudraFile(gesture as MudraFile);
+        }
+      }
+    }
+
+    // Auto-sync gestures saved in localStorage if enabled
+    if (options.syncLocalStorage && typeof localStorage !== "undefined") {
+      try {
+        const raw = localStorage.getItem("mudra_studio_saved");
+        if (raw) {
+          const files = JSON.parse(raw);
+          if (Array.isArray(files)) {
+            for (const file of files) {
+              defaultRegistry.registerMudraFile(file);
+            }
+          }
+        }
+      } catch (e) {
+        // Ignore localStorage sync errors
+      }
+    }
+
     // Primary pipeline: handles "Right" hand in single-hand mode
     this.primaryPipeline = new HandPipeline("Right", options);
 
@@ -40,6 +70,26 @@ export class MudraSDK extends EventEmitter {
     if (this.twoHanded) {
       this.secondaryPipeline = new HandPipeline("Left", options);
     }
+  }
+
+  /**
+   * Helper static method: Fetches a .json gesture file over HTTP and registers it automatically.
+   */
+  static async loadMudraFile(url: string): Promise<MudraFile> {
+    const res = await fetch(url);
+    if (!res.ok) {
+      throw new Error(`Failed to load mudra file from ${url}: HTTP status ${res.status}`);
+    }
+    const data: MudraFile = await res.json();
+    defaultRegistry.registerMudraFile(data);
+    return data;
+  }
+
+  /**
+   * Helper static method: Fetches multiple .json gesture files over HTTP and registers them.
+   */
+  static async loadMudraFiles(urls: string[]): Promise<MudraFile[]> {
+    return Promise.all(urls.map((url) => MudraSDK.loadMudraFile(url)));
   }
 
   /**

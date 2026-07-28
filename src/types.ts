@@ -136,6 +136,10 @@ export interface MudraSDKOptions {
   customTemplates?: Array<{ name: string; vector: number[]; threshold: number }>;
   referenceVector?: { x: number; y: number; z: number };
   twoHanded?: boolean;
+  /** Array of MudraFile objects or JSON gesture schemas to auto-register on init. */
+  gestures?: any[];
+  /** If true, auto-syncs any custom gestures saved in browser localStorage. Default false. */
+  syncLocalStorage?: boolean;
 }
 
 export type GestureSDKOptions = MudraSDKOptions;
