@@ -96,6 +96,11 @@ export class HandPipeline {
     return this.lastStaticGesture;
   }
 
+  /** Gets current wrist velocity in normalized units/sec. */
+  getWristVelocity(): number {
+    return this.currentVelocity;
+  }
+
   /**
    * Process one frame of landmarks for this hand.
    * Returns an array of events to emit.

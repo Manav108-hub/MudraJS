@@ -1,10 +1,9 @@
 import { GestureRegistry, defaultRegistry } from "../registry/GestureRegistry";
 import { isOpenPalm, isFist, isPoint, isPinch, isPeaceSign, isShoot } from "./static";
 import { evaluateSwipeLeft, evaluateSwipeRight } from "./dynamic/swipe";
-import { evaluateClap, evaluateStretch, evaluateCompress } from "./dynamic/twoHand";
 
 /**
- * Registers all built-in static, dynamic, and two-hand gesture classifiers into the specified registry.
+ * Registers built-in static and dynamic gesture classifiers into the specified registry.
  * By default registers into defaultRegistry.
  */
 export function registerBuiltInGestures(registry: GestureRegistry = defaultRegistry): void {
@@ -27,22 +26,6 @@ export function registerBuiltInGestures(registry: GestureRegistry = defaultRegis
     evaluate: evaluateSwipeRight,
     windowMs: 600,
     cooldownMs: 700,
-  });
-
-  // Built-in Two-Hand Gestures
-  registry.overrideTwoHandGesture("Clap", {
-    evaluate: evaluateClap,
-    cooldownMs: 800,
-  });
-
-  registry.overrideTwoHandGesture("Stretch", {
-    evaluate: evaluateStretch,
-    cooldownMs: 800,
-  });
-
-  registry.overrideTwoHandGesture("Compress", {
-    evaluate: evaluateCompress,
-    cooldownMs: 800,
   });
 }
 

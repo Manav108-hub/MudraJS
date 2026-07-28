@@ -1,5 +1,5 @@
 // --- SDK (primary public API) ---
-export { MudraSDK, GestureSDK } from "./sdk/MudraSDK";
+export { MudraSDK } from "./sdk/MudraSDK";
 export { MediaPipeSource } from "./sdk/MediaPipeSource";
 export type { MediaPipeSourceOptions } from "./sdk/MediaPipeSource";
 export { MudraRecorder } from "./sdk/MudraRecorder";
@@ -17,19 +17,12 @@ export type {
   GestureResult,
   StaticGestureClassifier,
   DynamicGestureConfig,
-  TwoHandGestureConfig,
   StaticGestureName,
   DynamicGestureName,
-  TwoHandGestureName,
   GestureName,
   GestureEvent,
-  StrokeConfig,
-  StrokeEvent,
   FrameFeatures,
-  TwoHandFrame,
-  HandCoordination,
   MudraSDKOptions,
-  GestureSDKOptions,
   SDKEventMap,
 } from "./types";
 export { LANDMARK } from "./types";
@@ -48,9 +41,6 @@ export {
 } from "./gestures/static/index";
 export type { StaticGestureTemplate } from "./gestures/static/templates";
 export { evaluateSwipeLeft, evaluateSwipeRight, classifySwipe } from "./gestures/dynamic/swipe";
-export { evaluateClap, evaluateStretch, evaluateCompress } from "./gestures/dynamic/twoHand";
-export { TwoHandBuffer } from "./gestures/dynamic/twoHandBuffer";
-export { TwoHandEngine } from "./gestures/dynamic/twoHandEngine";
 
 // --- Low-level API & Trajectory Tooling ---
 export { DynamicGestureEngine, FrameBuffer, computeTrajectory } from "./gestures/dynamic/index";
