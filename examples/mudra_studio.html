@@ -361,8 +361,8 @@
       <div class="panel">
         <div style="display: flex; justify-content: space-between; align-items: center;">
           <span class="panel-title">Saved Library</span>
-          <button class="btn-secondary" onclick="document.getElementById('fileInput').click()">📥 Import .mudra</button>
-          <input type="file" id="fileInput" accept=".mudra,.json" style="display: none;" onchange="importMudraFile(event)" />
+          <button class="btn-secondary" onclick="document.getElementById('fileInput').click()">📥 Import JSON</button>
+          <input type="file" id="fileInput" accept=".json,.mudra" style="display: none;" onchange="importMudraFile(event)" />
         </div>
 
         <div class="gesture-list" id="gestureList">
@@ -515,7 +515,7 @@
               <span class="gesture-type">${g.type}</span>
             </div>
             <div class="gesture-actions">
-              <button class="btn-secondary" onclick="exportMudra(${idx})">💾 Export</button>
+              <button class="btn-secondary" onclick="exportMudra(${idx})">💾 Export JSON</button>
               <button class="btn-secondary" style="color: #f87171;" onclick="deleteMudra(${idx})">🗑️</button>
             </div>
           </div>

@@ -198,14 +198,14 @@ export class MudraRecorder {
     }
   }
 
-  /** Exports a MudraFile object as a downloadable .mudra JSON file in browser. */
+  /** Exports a MudraFile object as a downloadable .json file in browser. */
   static exportMudraFile(mudraFile: MudraFile, filename?: string): void {
     const jsonStr = JSON.stringify(mudraFile, null, 2);
     const blob = new Blob([jsonStr], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = filename || `${mudraFile.name.replace(/\s+/g, "_")}.mudra`;
+    a.download = filename || `${mudraFile.name.replace(/\s+/g, "_")}.json`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
