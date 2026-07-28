@@ -79,6 +79,7 @@ export type GestureName = StaticGestureName | DynamicGestureName | (string & {})
  * Per-frame feature data emitted by the onFrame callback.
  */
 export interface FrameFeatures {
+  landmarks?: Landmark[];
   gripType: StaticGestureName | null;
   toolAngle: number;
   velocity: number;

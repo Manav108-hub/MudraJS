@@ -242,6 +242,7 @@ export class HandPipeline {
     const featureVector = extractFeatureVector(landmarks);
 
     return {
+      landmarks,
       gripType,
       toolAngle,
       depth,
