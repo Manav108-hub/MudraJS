@@ -1,0 +1,9 @@
+{
+  "version": "1.0",
+  "name": "Shoot",
+  "type": "static",
+  "data": [
+    [0.95, 0.25, 0.25, 0.25, 0.8]
+  ],
+  "threshold": 0.30
+}

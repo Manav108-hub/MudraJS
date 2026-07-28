@@ -1,0 +1,9 @@
+{
+  "version": "1.0",
+  "name": "Fist",
+  "type": "static",
+  "data": [
+    [0.3, 0.3, 0.3, 0.3, 0.18]
+  ],
+  "threshold": 0.30
+}

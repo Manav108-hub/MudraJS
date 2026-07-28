@@ -1,0 +1,9 @@
+{
+  "version": "1.0",
+  "name": "OpenPalm",
+  "type": "static",
+  "data": [
+    [1.0, 1.0, 1.0, 1.0, 0.8]
+  ],
+  "threshold": 0.30
+}

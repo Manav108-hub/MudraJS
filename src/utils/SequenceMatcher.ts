@@ -107,14 +107,11 @@ export class SequenceMatcher {
 
     // Optional trajectory validation if present in .mudra file
     let trajectoryMatch = true;
-    if (mudraFile.trajectory && mudraFile.trajectory.length > 1) {
-      const pSize = palmSize(liveBuffer[liveBuffer.length - 1].wrist ? [liveBuffer[liveBuffer.length - 1].wrist] : []);
-      const scale = pSize > 0 ? pSize : 1.0;
-      
+    if (mudraFile.trajectory && mudraFile.trajectory.length > 1 && liveBuffer.length > 1) {
       const startWrist = liveBuffer[0].wrist;
       const endWrist = liveBuffer[liveBuffer.length - 1].wrist;
-      const liveNetDx = (endWrist.x - startWrist.x) / scale;
-      const liveNetDy = (endWrist.y - startWrist.y) / scale;
+      const liveNetDx = endWrist.x - startWrist.x;
+      const liveNetDy = endWrist.y - startWrist.y;
 
       const targetStart = mudraFile.trajectory[0];
       const targetEnd = mudraFile.trajectory[mudraFile.trajectory.length - 1];
@@ -123,7 +120,7 @@ export class SequenceMatcher {
 
       // Dot product directional similarity
       const dot = liveNetDx * targetNetDx + liveNetDy * targetNetDy;
-      if (Math.hypot(targetNetDx, targetNetDy) > 0.1 && dot < 0) {
+      if (Math.hypot(targetNetDx, targetNetDy) > 0.05 && dot < 0) {
         trajectoryMatch = false; // Moving in opposite direction
       }
     }

@@ -1,21 +1,38 @@
 import { GestureRegistry, defaultRegistry } from "../registry/GestureRegistry";
-import { isOpenPalm, isFist, isPoint, isPinch, isPeaceSign, isShoot } from "./static";
+import { MudraFile } from "../types/MudraFile";
 import { evaluateSwipeLeft, evaluateSwipeRight } from "./dynamic/swipe";
 
+import OpenPalmJson from "../mudras/static/OpenPalm.json";
+import FistJson from "../mudras/static/Fist.json";
+import PeaceSignJson from "../mudras/static/PeaceSign.json";
+import ShootJson from "../mudras/static/Shoot.json";
+import PointJson from "../mudras/static/Point.json";
+import PinchJson from "../mudras/static/Pinch.json";
+import PincerGripJson from "../mudras/static/PincerGrip.json";
+import ThreeFingerGripJson from "../mudras/static/ThreeFingerGrip.json";
+
+const BUILTIN_STATIC_MUDRAS: MudraFile[] = [
+  OpenPalmJson as MudraFile,
+  FistJson as MudraFile,
+  PeaceSignJson as MudraFile,
+  ShootJson as MudraFile,
+  PointJson as MudraFile,
+  PinchJson as MudraFile,
+  PincerGripJson as MudraFile,
+  ThreeFingerGripJson as MudraFile,
+];
+
 /**
- * Registers built-in static and dynamic gesture classifiers into the specified registry.
+ * Registers all built-in static .mudra JSON files and dynamic gestures into the specified registry.
  * By default registers into defaultRegistry.
  */
 export function registerBuiltInGestures(registry: GestureRegistry = defaultRegistry): void {
-  // Built-in Static Gestures
-  registry.overrideGesture("OpenPalm", isOpenPalm);
-  registry.overrideGesture("Fist", isFist);
-  registry.overrideGesture("Point", isPoint);
-  registry.overrideGesture("Pinch", isPinch);
-  registry.overrideGesture("Peace Sign", isPeaceSign);
-  registry.overrideGesture("Shoot", isShoot);
+  // Static Gestures loaded directly from JSON files in src/mudras/static/
+  for (const mudraFile of BUILTIN_STATIC_MUDRAS) {
+    registry.registerMudraFile(mudraFile);
+  }
 
-  // Built-in Dynamic Gestures
+  // Dynamic Gestures
   registry.overrideDynamicGesture("SwipeLeft", {
     evaluate: evaluateSwipeLeft,
     windowMs: 600,
