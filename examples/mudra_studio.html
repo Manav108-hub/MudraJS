@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mudra Studio — Custom Gesture Creator</title>
+
+    <!-- 1. MediaPipe CDN Dependencies -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+
+    <!-- 2. MudraJS UMD Bundle -->
+    <script src="../gesture-sdk/dist/mudra.umd.js"></script>
+
+    <style>
+      :root {
+        --bg-main: #0b0f19;
+        --card-bg: #151c2c;
+        --accent: #38bdf8;
+        --accent-purple: #818cf8;
+        --accent-pink: #f472b6;
+        --accent-green: #34d399;
+        --text-primary: #f8fafc;
+        --text-secondary: #94a3b8;
+        --border-color: rgba(255, 255, 255, 0.1);
+      }
+
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+
+      body {
+        background: var(--bg-main);
+        color: var(--text-primary);
+        font-family: system-ui, -apple-system, sans-serif;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+
+      header {
+        padding: 16px 32px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: rgba(15, 23, 42, 0.9);
+        border-bottom: 1px solid var(--border-color);
+        backdrop-filter: blur(12px);
+      }
+
+      h1 {
+        font-size: 22px;
+        font-weight: 800;
+        background: linear-gradient(to right, var(--accent), var(--accent-purple));
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+
+      .status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 14px;
+        border-radius: 9999px;
+        background: rgba(56, 189, 248, 0.1);
+        border: 1px solid rgba(56, 189, 248, 0.3);
+        font-size: 13px;
+        color: var(--accent);
+      }
+
+      .status-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background-color: #eab308;
+      }
+      .status-dot.active {
+        background-color: var(--accent-green);
+        box-shadow: 0 0 10px var(--accent-green);
+      }
+
+      main {
+        flex: 1;
+        display: grid;
+        grid-template-columns: 640px 1fr 340px;
+        gap: 24px;
+        padding: 24px;
+        max-width: 1600px;
+        width: 100%;
+        margin: 0 auto;
+      }
+
+      .panel {
+        background: var(--card-bg);
+        border: 1px solid var(--border-color);
+        border-radius: 16px;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+
+      .panel-title {
+        font-size: 16px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--text-secondary);
+      }
+
+      .stage-container {
+        position: relative;
+        width: 600px;
+        height: 450px;
+        border-radius: 12px;
+        overflow: hidden;
+        background: #000;
+        border: 1px solid var(--border-color);
+      }
+
+      video {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transform: scaleX(-1);
+      }
+
+      .overlay-hud {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: rgba(0, 0, 0, 0.65);
+        backdrop-filter: blur(4px);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.3s ease;
+      }
+      .overlay-hud.active {
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      .countdown-number {
+        font-size: 96px;
+        font-weight: 900;
+        color: var(--accent);
+        text-shadow: 0 0 30px var(--accent);
+        animation: pulse 1s infinite alternate;
+      }
+
+      .progress-bar-wrap {
+        width: 80%;
+        height: 10px;
+        background: rgba(255, 255, 255, 0.1);
+        border-radius: 999px;
+        overflow: hidden;
+        margin-top: 16px;
+      }
+      .progress-bar-fill {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(to right, var(--accent), var(--accent-pink));
+        transition: width 0.1s linear;
+      }
+
+      .form-group {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      label {
+        font-size: 13px;
+        color: var(--text-secondary);
+        font-weight: 600;
+      }
+
+      input[type="text"], select {
+        padding: 12px 16px;
+        border-radius: 8px;
+        background: rgba(0, 0, 0, 0.3);
+        border: 1px solid var(--border-color);
+        color: #fff;
+        font-size: 14px;
+        outline: none;
+      }
+      input[type="text"]:focus {
+        border-color: var(--accent);
+      }
+
+      .mode-toggle {
+        display: flex;
+        gap: 8px;
+        background: rgba(0, 0, 0, 0.3);
+        padding: 4px;
+        border-radius: 10px;
+        border: 1px solid var(--border-color);
+      }
+      .mode-btn {
+        flex: 1;
+        padding: 10px;
+        border: none;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--text-secondary);
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s ease;
+      }
+      .mode-btn.active {
+        background: var(--accent);
+        color: #000;
+      }
+
+      .btn-primary {
+        padding: 14px;
+        border-radius: 10px;
+        border: none;
+        background: linear-gradient(135deg, var(--accent), var(--accent-purple));
+        color: #fff;
+        font-size: 15px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: transform 0.2s ease, opacity 0.2s ease;
+      }
+      .btn-primary:hover {
+        transform: translateY(-2px);
+        opacity: 0.95;
+      }
+
+      .btn-secondary {
+        padding: 10px 14px;
+        border-radius: 8px;
+        border: 1px solid var(--border-color);
+        background: rgba(255, 255, 255, 0.05);
+        color: var(--text-primary);
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .btn-secondary:hover {
+        background: rgba(255, 255, 255, 0.1);
+      }
+
+      .detected-badge {
+        padding: 16px;
+        border-radius: 12px;
+        background: rgba(52, 211, 153, 0.15);
+        border: 1px solid var(--accent-green);
+        color: var(--accent-green);
+        font-size: 16px;
+        font-weight: 700;
+        text-align: center;
+        display: none;
+      }
+      .detected-badge.active {
+        display: block;
+        animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      }
+
+      .gesture-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        overflow-y: auto;
+        max-height: 400px;
+      }
+
+      .gesture-card {
+        padding: 12px 16px;
+        border-radius: 10px;
+        background: rgba(0, 0, 0, 0.25);
+        border: 1px solid var(--border-color);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .gesture-info {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .gesture-name { font-weight: 700; font-size: 14px; }
+      .gesture-type { font-size: 11px; color: var(--text-secondary); text-transform: uppercase; }
+
+      .gesture-actions {
+        display: flex;
+        gap: 6px;
+      }
+
+      @keyframes pulse { from { transform: scale(0.9); } to { transform: scale(1.1); } }
+      @keyframes popIn { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: scale(1); } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Mudra Studio — Gesture Creator</h1>
+      <div class="status-pill">
+        <span class="status-dot" id="statusDot"></span>
+        <span id="statusText">Connecting...</span>
+      </div>
+    </header>
+
+    <main>
+      <!-- Panel 1: Live Webcam View -->
+      <div class="panel">
+        <span class="panel-title">Live Camera Feed</span>
+        <div class="stage-container">
+          <video id="video" autoplay playsinline></video>
+          
+          <div class="overlay-hud" id="overlayHud">
+            <span class="countdown-number" id="countdownNum">5</span>
+            <span id="hudMsg" style="font-size: 18px; color: #fff; margin-top: 12px;">Get ready...</span>
+            <div class="progress-bar-wrap" id="progressWrap" style="display: none;">
+              <div class="progress-bar-fill" id="progressFill"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel 2: Gesture Creator Controls & Live Test -->
+      <div class="panel">
+        <span class="panel-title">Record Custom Gesture</span>
+
+        <div class="form-group">
+          <label>Gesture Name</label>
+          <input type="text" id="gestureName" placeholder="e.g. AirCircle, VictoryPose" value="MyCustomGesture" />
+        </div>
+
+        <div class="form-group">
+          <label>Gesture Type</label>
+          <div class="mode-toggle">
+            <button class="mode-btn active" id="btnStatic" onclick="setMode('static')">Static (Pose)</button>
+            <button class="mode-btn" id="btnDynamic" onclick="setMode('dynamic')">Dynamic (Motion)</button>
+          </div>
+        </div>
+
+        <div class="form-group" id="durationGroup" style="display: none;">
+          <label>Recording Duration (Seconds)</label>
+          <select id="recordDuration">
+            <option value="3">3 Seconds</option>
+            <option value="5">5 Seconds</option>
+          </select>
+        </div>
+
+        <button class="btn-primary" id="btnRecord" onclick="startCapture()">
+          🔴 Start Recording (5s Countdown)
+        </button>
+
+        <hr style="border-color: var(--border-color); margin: 8px 0;" />
+
+        <span class="panel-title">Live Detection Playground</span>
+        <div class="detected-badge" id="detectedBadge">
+          ✨ Detected: <span id="detectedName">None</span>
+        </div>
+      </div>
+
+      <!-- Panel 3: Saved Gestures Library -->
+      <div class="panel">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <span class="panel-title">Saved Library</span>
+          <button class="btn-secondary" onclick="document.getElementById('fileInput').click()">📥 Import .mudra</button>
+          <input type="file" id="fileInput" accept=".mudra,.json" style="display: none;" onchange="importMudraFile(event)" />
+        </div>
+
+        <div class="gesture-list" id="gestureList">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </main>
+
+    <script>
+      const { MudraSDK, MediaPipeSource, MudraRecorder } = Mudra;
+
+      let currentMode = "static";
+      let recorder = null;
+      let sdk = null;
+      let source = null;
+      let savedGestures = [];
+
+      // 1. Initialize SDK & Camera
+      async function init() {
+        sdk = new MudraSDK({ twoHanded: false, minConfidence: 0.5 });
+        recorder = new MudraRecorder();
+
+        // Pass frames to recorder
+        sdk.onFrame((f) => {
+          if (f && f.landmarks) {
+            recorder.processFrame(f.landmarks);
+          }
+        });
+
+        // Listen for live gesture detection
+        sdk.on("gesture", (e) => {
+          showDetectionBadge(e.gesture);
+        });
+
+        // Subscribe to recorder state
+        recorder.onStateChange((payload) => {
+          handleRecorderState(payload);
+        });
+
+        // Load saved gestures from localStorage
+        loadSavedGestures();
+
+        const videoElement = document.getElementById("video");
+        source = new MediaPipeSource(sdk, {
+          videoElement,
+          drawSkeleton: true,
+          maxHands: 1,
+        });
+
+        try {
+          await source.start();
+          document.getElementById("statusDot").classList.add("active");
+          document.getElementById("statusText").textContent = "Camera Ready";
+        } catch (err) {
+          document.getElementById("statusText").textContent = "Camera Error";
+          console.error(err);
+        }
+      }
+
+      function setMode(mode) {
+        currentMode = mode;
+        document.getElementById("btnStatic").classList.toggle("active", mode === "static");
+        document.getElementById("btnDynamic").classList.toggle("active", mode === "dynamic");
+        document.getElementById("durationGroup").style.display = mode === "dynamic" ? "flex" : "none";
+      }
+
+      async function startCapture() {
+        const name = document.getElementById("gestureName").value.trim() || "CustomGesture";
+        const durationSec = parseInt(document.getElementById("recordDuration").value, 10);
+
+        try {
+          if (currentMode === "static") {
+            const file = await recorder.recordStatic(name, { countdownSec: 5 });
+            saveMudraLocally(file);
+          } else {
+            const file = await recorder.recordDynamic(name, { countdownSec: 5, recordDurationSec: durationSec });
+            saveMudraLocally(file);
+          }
+        } catch (err) {
+          alert("Capture failed: " + err.message);
+        }
+      }
+
+      function handleRecorderState(payload) {
+        const overlay = document.getElementById("overlayHud");
+        const countNum = document.getElementById("countdownNum");
+        const msg = document.getElementById("hudMsg");
+        const progressWrap = document.getElementById("progressWrap");
+        const progressFill = document.getElementById("progressFill");
+
+        if (payload.state === "countdown") {
+          overlay.classList.add("active");
+          progressWrap.style.display = "none";
+          countNum.textContent = payload.countdownRemainingSec;
+          msg.textContent = "Position your hand in camera view...";
+        } else if (payload.state === "recording") {
+          overlay.classList.add("active");
+          countNum.textContent = "🔴";
+          msg.textContent = "Recording Gesture Vector Stream...";
+          progressWrap.style.display = "block";
+          progressFill.style.width = `${payload.recordProgressPercent}%`;
+        } else {
+          overlay.classList.remove("active");
+        }
+      }
+
+      function saveMudraLocally(mudraFile) {
+        // Register into active SDK
+        Mudra.defaultRegistry.registerMudraFile(mudraFile);
+        sdk.on(mudraFile.name, (e) => showDetectionBadge(e.gesture));
+
+        // Save into localStorage array
+        const existingIdx = savedGestures.findIndex(g => g.name === mudraFile.name);
+        if (existingIdx >= 0) {
+          savedGestures[existingIdx] = mudraFile;
+        } else {
+          savedGestures.push(mudraFile);
+        }
+        localStorage.setItem("mudra_studio_saved", JSON.stringify(savedGestures));
+        renderGestureList();
+      }
+
+      function loadSavedGestures() {
+        try {
+          const raw = localStorage.getItem("mudra_studio_saved");
+          if (raw) {
+            savedGestures = JSON.parse(raw);
+            for (const file of savedGestures) {
+              Mudra.defaultRegistry.registerMudraFile(file);
+              sdk.on(file.name, (e) => showDetectionBadge(e.gesture));
+            }
+          }
+        } catch (e) {
+          console.error("Failed loading saved gestures", e);
+        }
+        renderGestureList();
+      }
+
+      function renderGestureList() {
+        const container = document.getElementById("gestureList");
+        if (savedGestures.length === 0) {
+          container.innerHTML = `<div style="font-size: 13px; color: var(--text-secondary); text-align: center; padding: 20px;">No saved gestures yet. Record or import one!</div>`;
+          return;
+        }
+
+        container.innerHTML = savedGestures.map((g, idx) => `
+          <div class="gesture-card">
+            <div class="gesture-info">
+              <span class="gesture-name">${g.name}</span>
+              <span class="gesture-type">${g.type}</span>
+            </div>
+            <div class="gesture-actions">
+              <button class="btn-secondary" onclick="exportMudra(${idx})">💾 Export</button>
+              <button class="btn-secondary" style="color: #f87171;" onclick="deleteMudra(${idx})">🗑️</button>
+            </div>
+          </div>
+        `).join("");
+      }
+
+      function exportMudra(idx) {
+        const file = savedGestures[idx];
+        if (file) {
+          MudraRecorder.exportMudraFile(file);
+        }
+      }
+
+      function deleteMudra(idx) {
+        const file = savedGestures[idx];
+        if (file) {
+          Mudra.defaultRegistry.unregisterGesture(file.name);
+          savedGestures.splice(idx, 1);
+          localStorage.setItem("mudra_studio_saved", JSON.stringify(savedGestures));
+          renderGestureList();
+        }
+      }
+
+      function importMudraFile(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const mudraFile = JSON.parse(e.target.result);
+            saveMudraLocally(mudraFile);
+            alert(`✅ Successfully imported "${mudraFile.name}"!`);
+          } catch (err) {
+            alert("Failed to parse .mudra file: " + err.message);
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      let badgeTimer = null;
+      function showDetectionBadge(name) {
+        const badge = document.getElementById("detectedBadge");
+        const nameEl = document.getElementById("detectedName");
+        nameEl.textContent = name;
+        badge.classList.add("active");
+        if (badgeTimer) clearTimeout(badgeTimer);
+        badgeTimer = setTimeout(() => badge.classList.remove("active"), 1200);
+      }
+
+      window.addEventListener("DOMContentLoaded", init);
+    </script>
+  </body>
+</html>
