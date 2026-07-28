@@ -10,6 +10,7 @@ import PointJson from "../mudras/static/Point.json";
 import PinchJson from "../mudras/static/Pinch.json";
 import PincerGripJson from "../mudras/static/PincerGrip.json";
 import ThreeFingerGripJson from "../mudras/static/ThreeFingerGrip.json";
+import GoodJson from "../mudras/static/Good.json";
 
 const BUILTIN_STATIC_MUDRAS: MudraFile[] = [
   OpenPalmJson as MudraFile,
@@ -20,6 +21,7 @@ const BUILTIN_STATIC_MUDRAS: MudraFile[] = [
   PinchJson as MudraFile,
   PincerGripJson as MudraFile,
   ThreeFingerGripJson as MudraFile,
+  GoodJson as MudraFile,
 ];
 
 /**
