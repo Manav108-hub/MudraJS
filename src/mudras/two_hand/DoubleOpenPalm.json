@@ -1,0 +1,11 @@
+{
+  "version": "1.0",
+  "name": "DoubleOpenPalm",
+  "type": "two_hand_static",
+  "handsCount": 2,
+  "twoHandData": {
+    "left": [1.0, 1.0, 1.0, 1.0, 0.8],
+    "right": [1.0, 1.0, 1.0, 1.0, 0.8]
+  },
+  "threshold": 0.30
+}

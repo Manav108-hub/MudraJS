@@ -59,6 +59,11 @@ export class DynamicGestureEngine {
     return results;
   }
 
+  /** Expose the internal frame buffer for two-hand gesture evaluation. */
+  getFrameBuffer(): FrameBuffer {
+    return this.buffer;
+  }
+
   reset(): void {
     this.buffer.clear();
     this.lastFiredTimestamp = 0;

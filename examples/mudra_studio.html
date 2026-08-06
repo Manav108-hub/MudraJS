@@ -337,6 +337,23 @@
           </div>
         </div>
 
+        <div class="form-group">
+          <label>Hands Required</label>
+          <select id="handsCount" onchange="toggleHandsCount()">
+            <option value="1">1 Hand (Single Hand)</option>
+            <option value="2">2 Hands (Two-Hand Pose)</option>
+          </select>
+        </div>
+
+        <div class="form-group" id="handPrefGroup">
+          <label>Target Hand</label>
+          <select id="handPreference">
+            <option value="Any">Any Hand</option>
+            <option value="Right">Right Hand Only</option>
+            <option value="Left">Left Hand Only</option>
+          </select>
+        </div>
+
         <div class="form-group" id="durationGroup" style="display: none;">
           <label>Recording Duration (Seconds)</label>
           <select id="recordDuration">
@@ -382,13 +399,22 @@
 
       // 1. Initialize SDK & Camera
       async function init() {
-        sdk = new MudraSDK({ twoHanded: false, minConfidence: 0.5 });
+        sdk = new MudraSDK({ twoHanded: true, minConfidence: 0.5 });
         recorder = new MudraRecorder();
+
+        let lastLeftLm = null;
+        let lastRightLm = null;
 
         // Pass frames to recorder
         sdk.onFrame((f) => {
           if (f && f.landmarks) {
+            if (f.handedness === "Left") lastLeftLm = f.landmarks;
+            else lastRightLm = f.landmarks;
+
             recorder.processFrame(f.landmarks);
+            if (lastLeftLm && lastRightLm) {
+              recorder.processTwoHandFrame(lastLeftLm, lastRightLm);
+            }
           }
         });
 
@@ -409,17 +435,22 @@
         source = new MediaPipeSource(sdk, {
           videoElement,
           drawSkeleton: true,
-          maxHands: 1,
+          maxHands: 2,
         });
 
         try {
           await source.start();
           document.getElementById("statusDot").classList.add("active");
-          document.getElementById("statusText").textContent = "Camera Ready";
+          document.getElementById("statusText").textContent = "Camera Ready (2-Hand Mode)";
         } catch (err) {
           document.getElementById("statusText").textContent = "Camera Error";
           console.error(err);
         }
+      }
+
+      function toggleHandsCount() {
+        const count = parseInt(document.getElementById("handsCount").value, 10);
+        document.getElementById("handPrefGroup").style.display = count === 2 ? "none" : "flex";
       }
 
       function setMode(mode) {
@@ -432,13 +463,23 @@
       async function startCapture() {
         const name = document.getElementById("gestureName").value.trim() || "CustomGesture";
         const durationSec = parseInt(document.getElementById("recordDuration").value, 10);
+        const handedness = document.getElementById("handPreference").value;
+        const handsCount = parseInt(document.getElementById("handsCount").value, 10);
 
         try {
-          if (currentMode === "static") {
-            const file = await recorder.recordStatic(name, { countdownSec: 5 });
+          if (handsCount === 2) {
+            if (currentMode === "static") {
+              const file = await recorder.recordTwoHandStatic(name, { countdownSec: 5 });
+              saveMudraLocally(file);
+            } else {
+              const file = await recorder.recordTwoHandDynamic(name, { countdownSec: 5, recordDurationSec: durationSec });
+              saveMudraLocally(file);
+            }
+          } else if (currentMode === "static") {
+            const file = await recorder.recordStatic(name, { countdownSec: 5, handedness });
             saveMudraLocally(file);
           } else {
-            const file = await recorder.recordDynamic(name, { countdownSec: 5, recordDurationSec: durationSec });
+            const file = await recorder.recordDynamic(name, { countdownSec: 5, recordDurationSec: durationSec, handedness });
             saveMudraLocally(file);
           }
         } catch (err) {

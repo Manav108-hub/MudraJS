@@ -11,6 +11,8 @@ import { EventEmitter } from "./EventEmitter";
 import { distance3D } from "../utils/vectorMath";
 import { defaultRegistry } from "../registry/GestureRegistry";
 import { MudraFile } from "../types/MudraFile";
+import { SequenceMatcher } from "../utils/SequenceMatcher";
+import { extractFeatureVector } from "../gestures/static/index";
 
 /** Velocity threshold (normalized units/sec) below which a hand is "steady". */
 const STEADY_VELOCITY_THRESHOLD = 0.3;
@@ -29,6 +31,7 @@ export class MudraSDK extends EventEmitter {
 
   // onFrame feature stream
   private frameCallbacks: Set<(features: FrameFeatures) => void> = new Set();
+  private lastTwoHandGestureTime: Map<string, number> = new Map();
 
   constructor(options: MudraSDKOptions = {}) {
     super();
@@ -175,6 +178,54 @@ export class MudraSDK extends EventEmitter {
     }
     if (leftLm && leftLm.length >= 21) {
       this.secondaryPipeline.updateWristTracking(leftLm, frame.timestamp);
+    }
+
+    // Evaluate registered two-hand gestures when both hands are visible
+    if (leftLm && leftLm.length >= 21 && rightLm && rightLm.length >= 21) {
+      try {
+        const leftBufferFrames = this.secondaryPipeline ? this.secondaryPipeline.getFrameBuffer().getFrames() : [];
+        const rightBufferFrames = this.primaryPipeline.getFrameBuffer().getFrames();
+
+        const leftBuffer = leftBufferFrames.map((f: { landmarks: Landmark[] }) => ({
+          vector: extractFeatureVector(f.landmarks),
+          wrist: f.landmarks[0],
+        }));
+        const rightBuffer = rightBufferFrames.map((f: { landmarks: Landmark[] }) => ({
+          vector: extractFeatureVector(f.landmarks),
+          wrist: f.landmarks[0],
+        }));
+
+        for (const [name, file] of defaultRegistry.getAllMudraFiles()) {
+          if (file.handsCount === 2 || file.type === "two_hand_static" || file.type === "two_hand_dynamic") {
+            let match = { detected: false, confidence: 0 };
+            if (file.type === "two_hand_dynamic") {
+              match = SequenceMatcher.matchTwoHandDynamic(leftBuffer, rightBuffer, file);
+            } else {
+              match = SequenceMatcher.matchTwoHandStatic(leftLm, rightLm, file);
+            }
+
+            if (match.detected) {
+              const lastTime = this.lastTwoHandGestureTime.get(name) || 0;
+              const cooldownMs = file.durationMs ? Math.max(700, file.durationMs) : 700;
+
+              if (frame.timestamp - lastTime >= cooldownMs) {
+                this.lastTwoHandGestureTime.set(name, frame.timestamp);
+                const payload = {
+                  gesture: name as any,
+                  timestamp: frame.timestamp,
+                  landmarks: rightLm,
+                  leftLandmarks: leftLm,
+                  rightLandmarks: rightLm,
+                };
+                this.emit(name, payload);
+                this.emit("gesture", payload);
+              }
+            }
+          }
+        }
+      } catch (e) {
+        console.warn("MudraSDK: two-hand gesture evaluation error:", e);
+      }
     }
   }
 

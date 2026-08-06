@@ -54,6 +54,47 @@ export class SequenceMatcher {
   }
 
   /**
+   * Evaluates two simultaneous hand frames (left & right) against a two-hand static .mudra file.
+   */
+  static matchTwoHandStatic(
+    leftLandmarks: Landmark[] | null,
+    rightLandmarks: Landmark[] | null,
+    mudraFile: MudraFile
+  ): { detected: boolean; confidence: number } {
+    if (
+      !leftLandmarks ||
+      leftLandmarks.length < 21 ||
+      !rightLandmarks ||
+      rightLandmarks.length < 21 ||
+      (mudraFile.type !== "two_hand_static" && mudraFile.handsCount !== 2) ||
+      !mudraFile.twoHandData
+    ) {
+      return { detected: false, confidence: 0 };
+    }
+
+    const rawLeft = mudraFile.twoHandData.left;
+    const rawRight = mudraFile.twoHandData.right;
+
+    const targetLeft = Array.isArray(rawLeft[0]) ? (rawLeft[0] as number[]) : (rawLeft as number[]);
+    const targetRight = Array.isArray(rawRight[0]) ? (rawRight[0] as number[]) : (rawRight as number[]);
+
+    const liveLeftVector = extractFeatureVector(leftLandmarks);
+    const liveRightVector = extractFeatureVector(rightLandmarks);
+
+    const distLeft = SequenceMatcher.vectorDistance(liveLeftVector, targetLeft);
+    const distRight = SequenceMatcher.vectorDistance(liveRightVector, targetRight);
+    const avgDist = (distLeft + distRight) / 2;
+    const threshold = mudraFile.threshold ?? 0.30;
+
+    if (distLeft < threshold && distRight < threshold) {
+      const confidence = Math.min(1.0, Math.max(0.0, 1.0 - avgDist / threshold));
+      return { detected: true, confidence: Math.round(confidence * 1000) / 1000 };
+    }
+
+    return { detected: false, confidence: 0 };
+  }
+
+  /**
    * Linearly resamples a 2D array of vectors to a fixed target sample count N.
    */
   static resampleSequence(sequence: number[][], targetCount: number): number[][] {
@@ -149,6 +190,82 @@ export class SequenceMatcher {
     }
 
     if (trajectoryMatch && avgDist < threshold) {
+      const confidence = Math.min(1.0, Math.max(0.0, 1.0 - avgDist / threshold));
+      return { detected: true, confidence: Math.round(confidence * 1000) / 1000 };
+    }
+
+    return { detected: false, confidence: 0 };
+  }
+
+  /**
+   * Evaluates two rolling live 5D vector sequences against a two-hand dynamic .mudra file sequence.
+   * Verifies motion delta (inter-wrist distance changing across time frames).
+   */
+  static matchTwoHandDynamic(
+    leftLiveBuffer: { vector: number[]; wrist: Landmark }[],
+    rightLiveBuffer: { vector: number[]; wrist: Landmark }[],
+    mudraFile: MudraFile
+  ): { detected: boolean; confidence: number } {
+    if (
+      !leftLiveBuffer ||
+      !rightLiveBuffer ||
+      leftLiveBuffer.length < 5 ||
+      rightLiveBuffer.length < 5 ||
+      (mudraFile.type !== "two_hand_dynamic" && mudraFile.handsCount !== 2) ||
+      !mudraFile.twoHandData
+    ) {
+      return { detected: false, confidence: 0 };
+    }
+
+    const rawTargetLeft = mudraFile.twoHandData.left;
+    const rawTargetRight = mudraFile.twoHandData.right;
+
+    if (!Array.isArray(rawTargetLeft) || !Array.isArray(rawTargetRight) || rawTargetLeft.length < 3) {
+      return { detected: false, confidence: 0 };
+    }
+
+    const targetLeft = rawTargetLeft as number[][];
+    const targetRight = rawTargetRight as number[][];
+
+    const N = Math.min(30, targetLeft.length);
+
+    const leftLive5D = leftLiveBuffer.map((b) => b.vector);
+    const rightLive5D = rightLiveBuffer.map((b) => b.vector);
+
+    const resampledLiveLeft = SequenceMatcher.resampleSequence(leftLive5D, N);
+    const resampledTargetLeft = SequenceMatcher.resampleSequence(targetLeft, N);
+    const resampledLiveRight = SequenceMatcher.resampleSequence(rightLive5D, N);
+    const resampledTargetRight = SequenceMatcher.resampleSequence(targetRight, N);
+
+    let totalDistLeft = 0;
+    let totalDistRight = 0;
+
+    for (let i = 0; i < N; i++) {
+      totalDistLeft += SequenceMatcher.vectorDistance(resampledLiveLeft[i], resampledTargetLeft[i]);
+      totalDistRight += SequenceMatcher.vectorDistance(resampledLiveRight[i], resampledTargetRight[i]);
+    }
+
+    const avgDistLeft = totalDistLeft / N;
+    const avgDistRight = totalDistRight / N;
+    const avgDist = (avgDistLeft + avgDistRight) / 2;
+    const threshold = mudraFile.threshold ?? 0.35;
+
+    // Verify active wrist motion delta: hands must be physically moving apart or together
+    const leftStartWrist = leftLiveBuffer[0].wrist;
+    const leftEndWrist = leftLiveBuffer[leftLiveBuffer.length - 1].wrist;
+    const rightStartWrist = rightLiveBuffer[0].wrist;
+    const rightEndWrist = rightLiveBuffer[rightLiveBuffer.length - 1].wrist;
+
+    const startDist = Math.hypot(leftStartWrist.x - rightStartWrist.x, leftStartWrist.y - rightStartWrist.y);
+    const endDist = Math.hypot(leftEndWrist.x - rightEndWrist.x, leftEndWrist.y - rightEndWrist.y);
+    const distDelta = Math.abs(endDist - startDist);
+
+    // Stationary pose protection: require at least 0.04 normalized distance change across frames
+    if (distDelta < 0.04) {
+      return { detected: false, confidence: 0 };
+    }
+
+    if (avgDistLeft < threshold && avgDistRight < threshold) {
       const confidence = Math.min(1.0, Math.max(0.0, 1.0 - avgDist / threshold));
       return { detected: true, confidence: Math.round(confidence * 1000) / 1000 };
     }

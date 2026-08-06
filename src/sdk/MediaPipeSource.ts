@@ -115,10 +115,32 @@ export class MediaPipeSource {
 
     this.hands.onResults((results: any) => this.onResults(results));
 
+    let isProcessing = false;
+    let lastFrameTime = 0;
+
     // Start camera
     this.camera = new Camera(this.options.videoElement, {
       onFrame: async () => {
-        await this.hands.send({ image: this.options.videoElement });
+        if (!this.running || !this.hands) return;
+
+        // Watchdog: If MediaPipe stalls for > 1000ms, force-reset lock
+        if (isProcessing) {
+          if (Date.now() - lastFrameTime > 1000) {
+            isProcessing = false;
+          } else {
+            return;
+          }
+        }
+
+        isProcessing = true;
+        lastFrameTime = Date.now();
+        try {
+          await this.hands.send({ image: this.options.videoElement });
+        } catch (e) {
+          console.warn("MediaPipeSource hands.send error:", e);
+        } finally {
+          isProcessing = false;
+        }
       },
       width: 640,
       height: 480,
@@ -259,7 +281,11 @@ export class MediaPipeSource {
         (window as any).HAND_CONNECTIONS ||
         (typeof Hands !== "undefined" ? Hands.HAND_CONNECTIONS : []);
 
-      for (const landmarks of results.multiHandLandmarks) {
+      for (let i = 0; i < results.multiHandLandmarks.length; i++) {
+        const landmarks = results.multiHandLandmarks[i];
+        const score = results.multiHandedness?.[i]?.score;
+        if (!this.isValidHandLandmarks(landmarks, score)) continue;
+
         if (typeof drawConnectors === "function") {
           drawConnectors(ctx, landmarks, handConnections, {
             color: this.options.skeletonColor,
@@ -277,6 +303,35 @@ export class MediaPipeSource {
     ctx.restore();
   }
 
+  /** Validates landmark cluster geometry & confidence score to filter facial/hair false positives. */
+  private isValidHandLandmarks(landmarks: any[], score?: number): boolean {
+    if (!landmarks || landmarks.length < 21) return false;
+
+    // Filter low-confidence false positives (like face/beard/hair cluster detections)
+    if (score !== undefined && score < 0.65) {
+      return false;
+    }
+
+    let minX = 1, maxX = 0, minY = 1, maxY = 0;
+    for (const p of landmarks) {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+    }
+    const width = maxX - minX;
+    const height = maxY - minY;
+    if (width < 0.04 || height < 0.04) return false;
+
+    // Palm distance check (Wrist 0 to Middle MCP 9) to ensure real palm structure
+    const w0 = landmarks[0];
+    const m9 = landmarks[9];
+    const palmDist = Math.hypot(m9.x - w0.x, m9.y - w0.y);
+    if (palmDist < 0.02) return false;
+
+    return true;
+  }
+
   private onResults(results: any): void {
     if (this.options.drawSkeleton) {
       this.renderSkeleton(results);
@@ -292,19 +347,38 @@ export class MediaPipeSource {
 
     // Two-hand mode: build a TwoHandFrame from all detected hands
     if (this.options.maxHands >= 2 && results.multiHandLandmarks.length >= 1) {
-      let left: { landmarks: any[]; confidence?: number } | null = null;
-      let right: { landmarks: any[]; confidence?: number } | null = null;
+      const validHands: { landmarks: any[]; score?: number; rawLabel?: string }[] = [];
 
       for (let i = 0; i < results.multiHandLandmarks.length; i++) {
         const landmarks = results.multiHandLandmarks[i];
-        const rawLabel = results.multiHandedness?.[i]?.label;
         const score = results.multiHandedness?.[i]?.score;
-        const physicalHandedness = this.getPhysicalHandedness(rawLabel);
+        if (!this.isValidHandLandmarks(landmarks, score)) continue;
 
-        if (physicalHandedness === "Left") {
-          left = { landmarks, confidence: score };
+        const rawLabel = results.multiHandedness?.[i]?.label;
+        validHands.push({ landmarks, score, rawLabel });
+      }
+
+      let left: { landmarks: any[]; confidence?: number } | null = null;
+      let right: { landmarks: any[]; confidence?: number } | null = null;
+
+      if (validHands.length >= 2) {
+        // Sort by X-coordinate of wrist (landmarks[0].x) for robust dual hand assignment
+        const sorted = [...validHands].sort((a, b) => a.landmarks[0].x - b.landmarks[0].x);
+        const isFrontCamera = this.options.facingMode === "user";
+        if (isFrontCamera) {
+          right = { landmarks: sorted[0].landmarks, confidence: sorted[0].score };
+          left = { landmarks: sorted[1].landmarks, confidence: sorted[1].score };
         } else {
-          right = { landmarks, confidence: score };
+          left = { landmarks: sorted[0].landmarks, confidence: sorted[0].score };
+          right = { landmarks: sorted[1].landmarks, confidence: sorted[1].score };
+        }
+      } else if (validHands.length === 1) {
+        const h = validHands[0];
+        const physicalHandedness = this.getPhysicalHandedness(h.rawLabel);
+        if (physicalHandedness === "Left") {
+          left = { landmarks: h.landmarks, confidence: h.score };
+        } else {
+          right = { landmarks: h.landmarks, confidence: h.score };
         }
       }
 

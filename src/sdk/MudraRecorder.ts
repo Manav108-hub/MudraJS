@@ -34,6 +34,22 @@ export class MudraRecorder {
     return this.state;
   }
 
+  private twoHandRecordingBuffer: { leftVector: number[]; rightVector: number[] }[] = [];
+
+  /**
+   * Process a two-hand frame during recording.
+   */
+  processTwoHandFrame(leftLandmarks: Landmark[] | null, rightLandmarks: Landmark[] | null): void {
+    if (this.state !== "recording" || !leftLandmarks || leftLandmarks.length < 21 || !rightLandmarks || rightLandmarks.length < 21) {
+      return;
+    }
+    const leftVector = extractFeatureVector(leftLandmarks);
+    const rightVector = extractFeatureVector(rightLandmarks);
+    this.twoHandRecordingBuffer.push({ leftVector, rightVector });
+    const wrist = { ...rightLandmarks[0] };
+    this.recordingBuffer.push({ vector: rightVector, wrist });
+  }
+
   /**
    * Process a frame during recording. Call this inside your requestAnimationFrame / MediaPipe loop.
    */
@@ -101,6 +117,136 @@ export class MudraRecorder {
       handedness: options.handedness || "Any",
       data: [averagedVector],
       threshold: 0.30,
+      createdAt: new Date().toISOString(),
+    };
+
+    this.notify({ state: "completed", mudraFile });
+    return mudraFile;
+  }
+
+  /**
+   * Records a two-hand static pose:
+   * 1. Runs a countdown (e.g. 5 seconds).
+   * 2. Captures both Left and Right hand vectors over 1 second window.
+   * 3. Averages the vectors and exports a two-hand MudraFile.
+   */
+  async recordTwoHandStatic(name: string, options: MudraRecorderOptions = {}): Promise<MudraFile> {
+    this.cancel();
+    const countdownSec = options.countdownSec ?? 5;
+    this.recordingBuffer = [];
+    this.twoHandRecordingBuffer = [];
+
+    await this.runCountdown(countdownSec);
+
+    this.notify({ state: "recording", recordProgressPercent: 0 });
+    this.recordingBuffer = [];
+    this.twoHandRecordingBuffer = [];
+
+    await new Promise<void>((resolve) => {
+      let elapsedMs = 0;
+      const durationMs = 1000;
+      this.recordIntervalId = setInterval(() => {
+        elapsedMs += 100;
+        const progress = Math.min(100, Math.round((elapsedMs / durationMs) * 100));
+        this.notify({ state: "recording", recordProgressPercent: progress });
+
+        if (elapsedMs >= durationMs) {
+          clearInterval(this.recordIntervalId);
+          resolve();
+        }
+      }, 100);
+    });
+
+    if (this.twoHandRecordingBuffer.length === 0) {
+      this.notify({ state: "idle" });
+      throw new Error("[MudraRecorder] No two-hand landmarks were detected during recording.");
+    }
+
+    const count = this.twoHandRecordingBuffer.length;
+    const avgLeft = [0, 0, 0, 0, 0];
+    const avgRight = [0, 0, 0, 0, 0];
+    for (const item of this.twoHandRecordingBuffer) {
+      for (let i = 0; i < 5; i++) {
+        avgLeft[i] += item.leftVector[i];
+        avgRight[i] += item.rightVector[i];
+      }
+    }
+    for (let i = 0; i < 5; i++) {
+      avgLeft[i] = Math.round((avgLeft[i] / count) * 10000) / 10000;
+      avgRight[i] = Math.round((avgRight[i] / count) * 10000) / 10000;
+    }
+
+    const mudraFile: MudraFile = {
+      version: "1.0",
+      name: name.trim() || "CustomTwoHandGesture",
+      type: "two_hand_static",
+      handsCount: 2,
+      twoHandData: {
+        left: avgLeft,
+        right: avgRight,
+      },
+      threshold: 0.30,
+      createdAt: new Date().toISOString(),
+    };
+
+    this.notify({ state: "completed", mudraFile });
+    return mudraFile;
+  }
+
+  /**
+   * Records a two-hand dynamic gesture:
+   * 1. Runs a countdown (e.g. 5 seconds).
+   * 2. Captures two-hand vector sequence over recordDurationSec (e.g. 3 seconds).
+   * 3. Exports a two-hand dynamic MudraFile.
+   */
+  async recordTwoHandDynamic(name: string, options: MudraRecorderOptions = {}): Promise<MudraFile> {
+    this.cancel();
+    const countdownSec = options.countdownSec ?? 5;
+    const recordDurationSec = options.recordDurationSec ?? 3;
+    this.recordingBuffer = [];
+    this.twoHandRecordingBuffer = [];
+
+    await this.runCountdown(countdownSec);
+
+    this.notify({ state: "recording", recordProgressPercent: 0 });
+    this.recordingBuffer = [];
+    this.twoHandRecordingBuffer = [];
+
+    const captureMs = recordDurationSec * 1000;
+    await new Promise<void>((resolve) => {
+      let elapsedMs = 0;
+      this.recordIntervalId = setInterval(() => {
+        elapsedMs += 100;
+        const progress = Math.min(100, Math.round((elapsedMs / captureMs) * 100));
+        this.notify({ state: "recording", recordProgressPercent: progress });
+
+        if (elapsedMs >= captureMs) {
+          clearInterval(this.recordIntervalId);
+          resolve();
+        }
+      }, 100);
+    });
+
+    if (this.twoHandRecordingBuffer.length < 3) {
+      this.notify({ state: "idle" });
+      throw new Error("[MudraRecorder] Insufficient two-hand frames recorded during dynamic capture.");
+    }
+
+    const leftSequence = this.twoHandRecordingBuffer.map((f) => f.leftVector);
+    const rightSequence = this.twoHandRecordingBuffer.map((f) => f.rightVector);
+
+    const mudraFile: MudraFile = {
+      version: "1.0",
+      name: name.trim() || "CustomTwoHandDynamicGesture",
+      type: "two_hand_dynamic",
+      handsCount: 2,
+      twoHandData: {
+        left: leftSequence,
+        right: rightSequence,
+      },
+      threshold: 0.35,
+      durationMs: captureMs,
+      sampleCount: leftSequence.length,
       createdAt: new Date().toISOString(),
     };
 

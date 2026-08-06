@@ -63,6 +63,7 @@ export class HandPipeline {
 
   // Frame-to-frame tracking for velocity
   private referenceVector: Vec3;
+  private currentVelocity: number = 0;
   prevWrist: Vec3 | null = null;
   prevTimestamp: number = 0;
 
@@ -84,6 +85,11 @@ export class HandPipeline {
       options.strokeConfig,
       this.customTemplates,
     );
+  }
+
+  /** Gets dynamic gesture frame buffer. */
+  getFrameBuffer() {
+    return this.dynamicEngine.getFrameBuffer();
   }
 
   /** Whether this pipeline considers its hand to be present. */
@@ -239,6 +245,8 @@ export class HandPipeline {
       }
     }
 
+    this.currentVelocity = velocity;
+
     const featureVector = extractFeatureVector(landmarks);
 
     return {
@@ -257,11 +265,15 @@ export class HandPipeline {
   reset(): void {
     this.dynamicEngine.reset();
     this.lastStaticGesture = null;
+    this.pendingStaticGesture = null;
+    this.pendingStaticCount = 0;
+    this.latestRawStaticGesture = null;
     this.handPresent = false;
     this.consecutivePresent = 0;
     this.consecutiveAbsent = 0;
     this.prevWrist = null;
     this.prevTimestamp = 0;
+    this.currentVelocity = 0;
   }
 
   // --- Private helpers ---

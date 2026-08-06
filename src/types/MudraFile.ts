@@ -2,17 +2,44 @@
  * Schema for stored .mudra gesture files (JSON serializable).
  * Fully normalized for scale, translation, and orientation invariance.
  */
+export interface TwoHandVectorData {
+  left: number[];
+  right: number[];
+}
+
+export interface TwoHandSequenceData {
+  left: number[][];
+  right: number[][];
+}
+
 export interface MudraFile {
   version: "1.0";
   name: string;
-  type: "static" | "dynamic";
-  /** Which hand the gesture applies to: "Left", "Right", or "Any" (default "Any"). */
+  type: "static" | "dynamic" | "two_hand_static" | "two_hand_dynamic";
+  /** Number of hands required: 1 (single-hand) or 2 (two-hand). Default 1. */
+  handsCount?: 1 | 2;
+  /** Which hand the gesture applies to (for single-hand): "Left", "Right", or "Any" (default "Any"). */
   handedness?: "Left" | "Right" | "Any";
   /**
-   * For static: Array containing 1 normalized 5D vector [[i, m, r, p, t]].
-   * For dynamic: Array of normalized 5D vectors recorded across sequence frames.
+   * For single-hand static: Array containing 1 normalized 5D vector [[i, m, r, p, t]].
+   * For single-hand dynamic: Array of normalized 5D vectors recorded across sequence frames.
    */
-  data: number[][];
+  data?: number[][];
+  /**
+   * For two-hand static/dynamic: Separate 5D vectors or vector sequences for left and right hands.
+   */
+  twoHandData?: {
+    left: number[] | number[][];
+    right: number[] | number[][];
+  };
+  /**
+   * Target normalized distance between wrists (relative to average palm size) for two-hand static poses.
+   */
+  interHandDistance?: number;
+  /**
+   * Expected spatial relationship between hands for two-hand poses.
+   */
+  spatialRelation?: "LeftRight" | "RightLeft" | "Stacked" | "Touching" | "Any";
   /**
    * Optional normalized wrist displacement trajectory [dx, dy] relative to palmSize per frame.
    * Only used for dynamic gestures requiring directional motion validation.

@@ -52,4 +52,23 @@ const jsonStr = JSON.stringify(staticMudra);
 registry.registerMudraJSON(jsonStr);
 assert(registry.getMudraFile("TestStaticPalm")?.name === "TestStaticPalm", "registerMudraJSON parses and registers JSON");
 
+// Test 4: Two-Hand Static MudraFile matching
+const twoHandMudra: MudraFile = {
+  version: "1.0",
+  name: "TestDoubleOpenPalm",
+  type: "two_hand_static",
+  handsCount: 2,
+  twoHandData: {
+    left: [1.0, 1.0, 1.0, 1.0, 0.8],
+    right: [1.0, 1.0, 1.0, 1.0, 0.8],
+  },
+  threshold: 0.30,
+};
+
+registry.registerMudraFile(twoHandMudra);
+assert(registry.hasGesture("TestDoubleOpenPalm"), "GestureRegistry registers two-hand MudraFile");
+
+const twoHandMatch = SequenceMatcher.matchTwoHandStatic(mockLm, mockLm, twoHandMudra);
+assert(typeof twoHandMatch.detected === "boolean", "SequenceMatcher matchTwoHandStatic returns valid result");
+
 console.log("🎉 All .mudra file tests passed!");

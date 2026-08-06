@@ -287,9 +287,9 @@
 
       // 1. Create SDK instance
       const sdk = new MudraSDK({
-        minConfidence: 0.65,
-        twoHanded: false,
-        syncLocalStorage: true, // Auto-syncs custom gestures created in Mudra Studio!
+        minConfidence: 0.5,
+        twoHanded: true,
+        //syncLocalStorage: true, // Auto-syncs custom gestures created in Mudra Studio!
       });
 
       // 2. Subscribe to your custom "Good" gesture!
@@ -298,7 +298,9 @@
         showGoodBadge();
       });
 
+      MudraSDK.loadMudraFile("../gesture-sdk/src/mudras/two_hand/Stretch.json");
       // 3. Subscribe to built-in gestures
+
       sdk.on("OpenPalm", (e) =>
         log(`✋ OpenPalm on ${e.handedness || "hand"}`),
       );
@@ -311,11 +313,19 @@
       sdk.on("SwipeRight", (e) => log(`➡️ SwipeRight`));
       sdk.on("Four", (e) => log(`➡️ Four`));
 
+      //Two-Hand events
+      sdk.on("DoubleOpenPalm", (e) => log("👐 DoubleOpenPalm Detected!"));
+      sdk.on("HeartPose", (e) => log("💖 HeartPose Detected!"));
+      sdk.on("TSign", (e) => log("✝️ TSign Detected!"));
+
+      sdk.on("Stretch", (e) => log("✝️ Stretch Detected!"));
+
       // 4. Start camera with skeleton overlay helper
       const videoElement = document.getElementById("video");
       const source = new MediaPipeSource(sdk, {
         videoElement,
         drawSkeleton: true,
+        maxHands: 2,
       });
 
       source

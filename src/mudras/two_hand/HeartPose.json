@@ -1,0 +1,13 @@
+{
+  "version": "1.0",
+  "name": "HeartPose",
+  "type": "two_hand_static",
+  "handsCount": 2,
+  "twoHandData": {
+    "left": [0.45, 0.45, 0.25, 0.25, 0.80],
+    "right": [0.45, 0.45, 0.25, 0.25, 0.80]
+  },
+  "interHandDistance": 0.35,
+  "spatialRelation": "Touching",
+  "threshold": 0.30
+}

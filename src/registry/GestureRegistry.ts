@@ -27,9 +27,15 @@ export class GestureRegistry {
     const name = mudraFile.name;
     this.mudraFiles.set(name, mudraFile);
 
-    if (mudraFile.type === "static") {
+    if (mudraFile.type === "static" || (mudraFile.type === "two_hand_static" && mudraFile.handsCount === 1)) {
       const classifier: StaticGestureClassifier = (landmarks) =>
         SequenceMatcher.matchStatic(landmarks, mudraFile);
+      this.overrideGesture(name, classifier);
+    } else if (mudraFile.type === "two_hand_static" || mudraFile.handsCount === 2) {
+      const classifier: StaticGestureClassifier = (leftLandmarks) => {
+        // Will be evaluated in two-hand pipeline
+        return { detected: false, confidence: 0 };
+      };
       this.overrideGesture(name, classifier);
     } else if (mudraFile.type === "dynamic") {
       const config: DynamicGestureConfig = {
@@ -58,6 +64,11 @@ export class GestureRegistry {
   /** Gets a registered MudraFile by name. */
   getMudraFile(name: string): MudraFile | undefined {
     return this.mudraFiles.get(name);
+  }
+
+  /** Returns all registered MudraFiles. */
+  getAllMudraFiles(): Map<string, MudraFile> {
+    return this.mudraFiles;
   }
 
   /** Registers a new static gesture classifier. */
