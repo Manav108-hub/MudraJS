@@ -2,7 +2,6 @@ import {
   Landmark,
   HandFrame,
   GestureEvent,
-  StrokeEvent,
   FrameFeatures,
   StaticGestureName,
   GestureName,
@@ -16,11 +15,6 @@ import { DynamicGestureEngine, DynamicEngineResult } from "../gestures/dynamic";
 import { defaultRegistry } from "../registry/GestureRegistry";
 import { angleBetweenVectors, subtract, Vec3 } from "../utils/vectorMath";
 
-/** Stroke event names — these carry trajectory data. */
-const STROKE_EVENTS = new Set<DynamicGestureName>([
-  "strokeStart",
-  "strokeComplete",
-]);
 
 /**
  * Per-hand event — wraps a gesture/event result with handedness so the
@@ -29,7 +23,7 @@ const STROKE_EVENTS = new Set<DynamicGestureName>([
 export interface HandPipelineEvent {
   type: "static" | "staticClear" | "dynamic" | "handFound" | "handLost";
   gesture?: GestureName | DynamicGestureName;
-  event?: GestureEvent | StrokeEvent;
+  event?: GestureEvent;
   handedness: "Left" | "Right";
 }
 
@@ -63,6 +57,7 @@ export class HandPipeline {
 
   // Frame-to-frame tracking for velocity
   private referenceVector: Vec3;
+  private currentVelocity: number = 0;
   prevWrist: Vec3 | null = null;
   prevTimestamp: number = 0;
 
@@ -81,9 +76,12 @@ export class HandPipeline {
     this.dynamicEngine = new DynamicGestureEngine(
       options.bufferWindowMs ?? 600,
       options.cooldownMs ?? 700,
-      options.strokeConfig,
-      this.customTemplates,
     );
+  }
+
+  /** Gets dynamic gesture frame buffer. */
+  getFrameBuffer() {
+    return this.dynamicEngine.getFrameBuffer();
   }
 
   /** Whether this pipeline considers its hand to be present. */
@@ -94,6 +92,11 @@ export class HandPipeline {
   /** Last classified static gesture for this hand. */
   get currentGrip(): StaticGestureName | null {
     return this.lastStaticGesture;
+  }
+
+  /** Gets current wrist velocity in normalized units/sec. */
+  getWristVelocity(): number {
+    return this.currentVelocity;
   }
 
   /**
@@ -221,7 +224,7 @@ export class HandPipeline {
     const toolAxis = subtract(middleTip, wrist);
     const toolAngle = angleBetweenVectors(toolAxis, this.referenceVector);
 
-    const depth = landmarks[LANDMARK.INDEX_MCP].z - landmarks[LANDMARK.INDEX_TIP].z;
+
 
     let velocity = 0;
     if (this.prevWrist !== null) {
@@ -234,12 +237,14 @@ export class HandPipeline {
       }
     }
 
+    this.currentVelocity = velocity;
+
     const featureVector = extractFeatureVector(landmarks);
 
     return {
+      landmarks,
       gripType,
       toolAngle,
-      depth,
       velocity,
       handedness: this.handedness,
       featureVector,
@@ -251,11 +256,15 @@ export class HandPipeline {
   reset(): void {
     this.dynamicEngine.reset();
     this.lastStaticGesture = null;
+    this.pendingStaticGesture = null;
+    this.pendingStaticCount = 0;
+    this.latestRawStaticGesture = null;
     this.handPresent = false;
     this.consecutivePresent = 0;
     this.consecutiveAbsent = 0;
     this.prevWrist = null;
     this.prevTimestamp = 0;
+    this.currentVelocity = 0;
   }
 
   // --- Private helpers ---
@@ -286,19 +295,7 @@ export class HandPipeline {
     result: DynamicEngineResult,
     timestamp: number,
     landmarks: Landmark[],
-  ): GestureEvent | StrokeEvent {
-    if (STROKE_EVENTS.has(result.gesture)) {
-      return {
-        gesture: result.gesture,
-        timestamp,
-        landmarks,
-        handedness: this.handedness,
-        direction: result.direction ?? "right",
-        straightness: result.straightness ?? 0,
-        speed: result.speed ?? 0,
-      } as StrokeEvent;
-    }
-
+  ): GestureEvent {
     return {
       gesture: result.gesture as GestureName,
       timestamp,

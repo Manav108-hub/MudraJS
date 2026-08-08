@@ -35,7 +35,6 @@ const sdk = new MudraSDK();
 // 2. Subscribe to gestures
 sdk.on("OpenPalm", (e) => console.log("Open Palm!"));
 sdk.on("Fist", (e) => console.log("Fist!"));
-sdk.on("Click", (e) => console.log("Air Click!"));
 sdk.on("SwipeLeft", (e) => console.log("Swipe Left!"));
 sdk.on("SwipeRight", (e) => console.log("Swipe Right!"));
 
@@ -70,38 +69,53 @@ hands.onResults((results) => {
 });
 ```
 
-## Supported Gestures
+## Gesture Nomenclature
 
-### Static Gestures (single-frame pose recognition)
+MudraJS classifies gestures into **4 categories**:
+
+| Type                 | Description                                       | Example Gestures                     |
+| -------------------- | ------------------------------------------------- | ------------------------------------ |
+| **One-Hand Static**  | Single-frame pose from one hand                   | OpenPalm, Fist, Point, Pinch        |
+| **Two-Hand Static**  | Both hands held in a static pose                  | DoubleOpenPalm, HeartPose            |
+| **One-Hand Dynamic** | Motion gesture tracked over multiple frames       | SwipeLeft, SwipeRight                |
+| **Two-Hand Dynamic** | Both hands moving in a coordinated motion pattern | Stretch (hands moving apart)         |
+
+This nomenclature maps directly to the `.mudra` file schema's `type` field: `one_hand_static`, `two_hand_static`, `one_hand_dynamic`, `two_hand_dynamic`.
+
+## Built-in Gestures
+
+### One-Hand Static Gestures
 
 | Gesture           | What it detects                                   |
 | ----------------- | ------------------------------------------------- |
 | `OpenPalm`        | All 5 fingers extended                            |
 | `Fist`            | All 5 fingers curled                              |
-| `Peace Sign`      | Index & Middle extended, Ring & Pinky curled      |
-| `Shoot`           | Gun shape (Thumb + index extended)                |
+| `Peace Sign`      | Index & Middle extended, Ring & Pinky curled       |
+| `Shoot`           | Gun shape (Thumb + Index extended)                |
 | `Point`           | Single extended index finger                      |
-| `Pinch`           | Thumb + index pinched together                    |
-| `PincerGrip`      | Thumb + index pinched, middle/ring/pinky curled   |
-| `ThreeFingerGrip` | Thumb + index + middle pinched, ring/pinky curled |
+| `Pinch`           | Thumb + Index pinched together                    |
+| `PincerGrip`      | Thumb + Index pinched, middle/ring/pinky curled   |
+| `ThreeFingerGrip` | Thumb + Index + Middle pinched, ring/pinky curled |
 
-### Dynamic Gestures (multi-frame motion recognition)
+### Two-Hand Static Gestures
 
-| Gesture          | What it detects                                               |
-| ---------------- | ------------------------------------------------------------- |
-| `Click`          | Z-depth push-and-pull tapping motion (Air Tap)                |
-| `SwipeLeft`      | Fast horizontal leftward hand motion                          |
-| `SwipeRight`     | Fast horizontal rightward hand motion                         |
-| `strokeStart`    | Grip-gated lateral motion begins (requires `strokeConfig`)    |
-| `strokeComplete` | Grip-gated lateral motion completed (requires `strokeConfig`) |
+| Gesture          | What it detects                                 |
+| ---------------- | ----------------------------------------------- |
+| `DoubleOpenPalm` | Both hands showing open palms                   |
+| `HeartPose`      | Hands forming a heart shape together            |
 
-### Two-Hand Gestures (requires `twoHanded: true`)
+### One-Hand Dynamic Gestures
+
+| Gesture      | What it detects                      |
+| ------------ | ------------------------------------ |
+| `SwipeLeft`  | Fast horizontal leftward hand motion |
+| `SwipeRight` | Fast horizontal rightward hand motion|
+
+### Two-Hand Dynamic Gestures
 
 | Gesture    | What it detects                    |
 | ---------- | ---------------------------------- |
-| `Clap`     | Both hands moving rapidly together |
 | `Stretch`  | Both hands spreading apart         |
-| `Compress` | Both hands moving together slowly  |
 
 ### Continuous Data (per-frame stream via `onFrame`)
 
@@ -109,9 +123,9 @@ hands.onResults((results) => {
 | --------------- | ------------------------------------------------------------------ |
 | `gripType`      | Currently detected static gesture (or null)                        |
 | `toolAngle`     | Angle between tool axis and reference vector (degrees)             |
-| `depth`         | Relative Z-depth of index finger                                   |
 | `velocity`      | Instantaneous wrist speed (units/sec)                              |
 | `featureVector` | Raw 5D angle vector for advanced consumers                         |
+| `handedness`    | `"Left"` or `"Right"`                                              |
 | `coordination`  | Two-hand data: inter-hand distance and stabilizing hand steadiness |
 
 ## How It Works
@@ -122,10 +136,35 @@ Camera → MediaPipe Hands → 21 landmarks → MudraJS → Named events
                                    Your app subscribes here
 ```
 
+**Architecture:**
+
+```
+┌─────────────────────────────────────────────────────────┐
+│                       MudraSDK                          │
+│  ┌──────────────┐   ┌──────────────┐                    │
+│  │  HandPipeline │   │ HandPipeline │  (two-hand mode)  │
+│  │   (Primary)   │   │ (Secondary)  │                   │
+│  └──────┬───────┘   └──────┬───────┘                    │
+│         │                  │                             │
+│  ┌──────┴──────────────────┴───────┐                    │
+│  │       GestureRegistry           │                    │
+│  │  ┌────────┐ ┌────────┐         │                    │
+│  │  │ Static │ │Dynamic │ .mudra  │                    │
+│  │  │Classif.│ │Configs │  Files  │                    │
+│  │  └────────┘ └────────┘         │                    │
+│  └─────────────────────────────────┘                    │
+│         │                                               │
+│  ┌──────┴──────────┐  ┌──────────────────┐             │
+│  │ SequenceMatcher  │  │ DynamicGesture   │             │
+│  │ (5D templates)   │  │ Engine (swipes)  │             │
+│  └─────────────────┘  └──────────────────┘             │
+└─────────────────────────────────────────────────────────┘
+```
+
 - **Static gestures** use 5D angle-vector template matching (orientation-independent)
 - **Dynamic gestures** use a rolling frame buffer with trajectory analysis
-- **Stroke** gates lateral motion behind a required grip (e.g. PincerGrip)
-- **Two-hand** mode runs independent pipelines per hand + a shared `TwoHandEngine` for gestures like Clap/Stretch/Compress
+- **Two-hand gestures** run independent pipelines per hand + shared coordination evaluation via `SequenceMatcher`
+- **`.mudra` files** define gestures declaratively as JSON (record → save → load)
 - **onFrame** emits continuous per-frame features for rendering/haptics
 
 ## Two-Hand Mode
@@ -139,9 +178,8 @@ sdk.on("OpenPalm", (e) => {
 });
 
 // Two-hand gestures
-sdk.on("Clap", (e) => console.log("Clap!"));
-sdk.on("Stretch", (e) => console.log("Stretch!"));
-sdk.on("Compress", (e) => console.log("Compress!"));
+sdk.on("HeartPose", (e) => console.log("Heart!"));
+sdk.on("DoubleOpenPalm", (e) => console.log("Double Open Palm!"));
 
 // Continuous features include coordination data
 sdk.onFrame((f) => {
@@ -175,13 +213,23 @@ const source = new MediaPipeSource(sdk, {
 await source.start();
 ```
 
+## Disabling Built-in Gestures
+
+If you want a clean slate with only your own custom gestures:
+
+```javascript
+const sdk = new MudraSDK({ builtin: false });
+// Registry is now empty — only gestures you register will be recognized
+```
+
 ## Custom Gestures
 
-### Custom Static Gesture (via Registry)
+### Option 1: Register a Classifier Function
 
 ```javascript
 import { defaultRegistry } from "mudra.js";
 
+// Static gesture via code
 defaultRegistry.registerStaticGesture("ThumbsUp", (landmarks) => {
   if (!landmarks || landmarks.length < 21)
     return { detected: false, confidence: 0 };
@@ -197,9 +245,8 @@ defaultRegistry.registerStaticGesture("ThumbsUp", (landmarks) => {
 sdk.on("ThumbsUp", (e) => console.log("Thumbs up!"));
 ```
 
-### Custom Dynamic Gesture (via Registry)
-
 ```javascript
+// Dynamic gesture via code
 defaultRegistry.registerDynamicGesture("FastSliceDown", {
   windowMs: 400,
   cooldownMs: 600,
@@ -220,24 +267,70 @@ defaultRegistry.registerDynamicGesture("FastSliceDown", {
 });
 ```
 
-### Custom Two-Hand Gesture (via Registry)
+### Option 2: Record and Load `.mudra` Files
+
+Use `MudraRecorder` to record gestures from live hand data, then load them later:
 
 ```javascript
-import { defaultRegistry, TwoHandBuffer } from "mudra.js";
+import { MudraRecorder, MudraSDK, defaultRegistry } from "mudra.js";
 
-defaultRegistry.registerTwoHandGesture("DoubleHighFive", {
-  cooldownMs: 1000,
-  evaluate: (buffer) => {
-    const frames = buffer.getFrames();
-    const both = frames.filter((f) => f.left && f.right);
-    if (both.length < 3) return { detected: false, confidence: 0 };
-    // Your detection logic here...
-    return { detected: true, confidence: 0.9 };
-  },
+const recorder = new MudraRecorder();
+
+// Record a one-hand static gesture
+recorder.onStateChange((payload) => {
+  console.log(payload.state, payload.countdownRemainingSec);
 });
+const mudraFile = await recorder.recordStatic("MyGesture");
 
-sdk.on("DoubleHighFive", (e) => console.log("High five!"));
+// Export as downloadable JSON
+MudraRecorder.exportMudraFile(mudraFile);
+
+// Load it back at runtime
+const sdk = new MudraSDK();
+await MudraSDK.loadMudraFile("/gestures/MyGesture.json");
+sdk.on("MyGesture", (e) => console.log("My gesture detected!"));
 ```
+
+### Option 3: Pass Gesture Files on Init
+
+```javascript
+import customGesture from "./gestures/custom.json";
+
+const sdk = new MudraSDK({
+  gestures: [customGesture], // Auto-registered on construction
+});
+```
+
+## .mudra File Schema
+
+Gestures are stored as JSON files with the `.mudra` / `.json` extension:
+
+```json
+{
+  "version": "1.0",
+  "name": "MyGesture",
+  "type": "one_hand_static",
+  "handedness": "Any",
+  "data": [[0.95, 0.95, 0.20, 0.20, 0.20]],
+  "threshold": 0.30,
+  "createdAt": "2026-08-08T00:00:00.000Z"
+}
+```
+
+| Field              | Type                                                     | Description                                                      |
+| ------------------ | -------------------------------------------------------- | ---------------------------------------------------------------- |
+| `version`          | `"1.0"`                                                  | Schema version                                                   |
+| `name`             | `string`                                                 | Gesture name (used as event name)                                |
+| `type`             | `GestureType`                                            | One of: `one_hand_static`, `two_hand_static`, `one_hand_dynamic`, `two_hand_dynamic` |
+| `handsCount`       | `1 \| 2`                                                 | Number of hands required                                         |
+| `handedness`       | `"Left" \| "Right" \| "Any"`                             | Target hand for single-hand gestures                             |
+| `data`             | `number[][]`                                             | 5D vectors (single-hand: 1 for static, N for dynamic)           |
+| `twoHandData`      | `{ left: number[], right: number[] }`                    | Separate vectors for two-hand gestures                           |
+| `interHandDistance` | `number`                                                 | Normalized wrist distance for two-hand static                    |
+| `trajectory`       | `number[][]`                                             | Wrist displacement path for dynamic gestures                     |
+| `threshold`        | `number`                                                 | Euclidean distance matching threshold                            |
+| `durationMs`       | `number`                                                 | Duration for dynamic gesture recording                           |
+| `sampleCount`      | `number`                                                 | Number of recorded samples                                       |
 
 ## API
 
@@ -245,6 +338,7 @@ See **[API_DOCS.md](API_DOCS.md)** for the full reference, including:
 
 - `MudraSDK` — constructor options, `.on()/.off()`, `.onFrame()`, `.processTwoHandFrame()`
 - `MediaPipeSource` — camera + MediaPipe wiring
+- `MudraRecorder` — record, export, and load custom gestures
 - `GestureRegistry` — register/override custom gestures
 - Low-level classifier access
 - All TypeScript types
@@ -256,9 +350,8 @@ See **[API_DOCS.md](API_DOCS.md)** for the full reference, including:
 npx serve .
 
 # Then open:
-# http://localhost:3000/examples/index.html        — Full camera + gesture + telemetry demo
 # http://localhost:3000/examples/test.html          — Minimal test page
-# http://localhost:3000/examples/test_3d_scene.html — A-Frame 3D scene demo
+# http://localhost:3000/examples/mudra_studio.html  — Full recording studio
 ```
 
 For phone testing (requires HTTPS for camera):
@@ -280,21 +373,29 @@ npm run verify    # Run all tests
 gesture-sdk/
 ├── src/
 │   ├── sdk/
-│   │   ├── GestureSDK.ts          # Main SDK class (event API, two-hand mode)
+│   │   ├── MudraSDK.ts            # Main SDK class (event API, two-hand mode)
 │   │   ├── HandPipeline.ts        # Per-hand processing pipeline (internal)
 │   │   ├── MediaPipeSource.ts     # MediaPipe + camera helper
+│   │   ├── MudraRecorder.ts       # Gesture recording & export
 │   │   └── EventEmitter.ts        # Typed event emitter
 │   ├── gestures/
-│   │   ├── static/                # OpenPalm, Fist, Peace, Shoot, Point, Pinch, PincerGrip, ThreeFingerGrip
-│   │   ├── dynamic/               # Swipe, Click, Stroke, TwoHand, frame buffer, trajectory
+│   │   ├── static/                # 5D template classifiers (OpenPalm, Fist, etc.)
+│   │   ├── dynamic/               # Swipe evaluators, frame buffer, trajectory
 │   │   └── builtins.ts            # Auto-registers all built-in gestures
+│   ├── mudras/                    # .mudra JSON gesture definition files
+│   │   ├── static/                # One-hand static: OpenPalm, Fist, PeaceSign, etc.
+│   │   ├── two_hand/              # Two-hand: DoubleOpenPalm, HeartPose, Stretch
+│   │   └── dynamic/               # SwipeLeft, SwipeRight reference files
 │   ├── registry/
 │   │   └── GestureRegistry.ts     # Extensible gesture registration system
 │   ├── utils/
 │   │   ├── geometry.ts            # Distance, angle, palm size
 │   │   ├── fingerState.ts         # Finger extension/curl detection
-│   │   └── vectorMath.ts          # 3D vector math
-│   └── types.ts                   # All TypeScript types and interfaces
+│   │   ├── vectorMath.ts          # 3D vector math
+│   │   └── SequenceMatcher.ts     # 5D vector + trajectory matching engine
+│   ├── types/
+│   │   └── MudraFile.ts           # MudraFile schema, GestureType, RecorderOptions
+│   └── types.ts                   # Core TypeScript types and interfaces
 ├── dist/                          # Build output (mudra.umd.js, mudra.esm.js, mudra.d.ts)
 ├── examples/                      # Demo HTML pages
 └── tests/                         # Verification test suites

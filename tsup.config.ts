@@ -9,6 +9,9 @@ export default defineConfig({
   dts: true,
   sourcemap: true,
   clean: true,
+  loader: {
+    ".mudra": "json",
+  },
   outExtension({ format }) {
     return {
       js: format === "esm" ? ".esm.js" : ".umd.js",

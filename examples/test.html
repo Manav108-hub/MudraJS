@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>MudraJS - Test Page</title>
+    <title>MudraJS — Test Page & Custom "Good" Gesture</title>
 
     <!-- 1. MediaPipe CDN Dependencies -->
     <script
@@ -24,10 +24,11 @@
 
     <style>
       :root {
-        --bg-main: #0f172a;
-        --card-bg: #1e293b;
+        --bg-main: #0b0f19;
+        --card-bg: #151c2c;
         --accent: #38bdf8;
-        --accent-glow: rgba(56, 189, 248, 0.15);
+        --accent-purple: #818cf8;
+        --accent-green: #34d399;
         --text-primary: #f8fafc;
         --text-secondary: #94a3b8;
         --border-color: rgba(255, 255, 255, 0.1);
@@ -35,41 +36,41 @@
 
       * {
         box-sizing: border-box;
+        margin: 0;
+        padding: 0;
       }
 
       body {
-        margin: 0;
-        padding: 0;
-        background: linear-gradient(135deg, #0f172a 0%, #020617 100%);
+        background: linear-gradient(135deg, #0b0f19 0%, #020617 100%);
         color: var(--text-primary);
         font-family:
           system-ui,
           -apple-system,
-          BlinkMacSystemFont,
-          "Segoe UI",
-          Roboto,
           sans-serif;
-        height: 100vh;
+        min-height: 100vh;
         display: flex;
         flex-direction: column;
         overflow: hidden;
       }
 
       header {
-        padding: 16px 24px;
+        padding: 16px 28px;
         display: flex;
         align-items: center;
         justify-content: space-between;
+        background: rgba(15, 23, 42, 0.9);
         border-bottom: 1px solid var(--border-color);
-        background: rgba(15, 23, 42, 0.8);
-        backdrop-filter: blur(8px);
+        backdrop-filter: blur(10px);
       }
 
       h1 {
-        margin: 0;
         font-size: 20px;
-        font-weight: 700;
-        background: linear-gradient(to right, #38bdf8, #818cf8);
+        font-weight: 800;
+        background: linear-gradient(
+          to right,
+          var(--accent),
+          var(--accent-purple)
+        );
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
       }
@@ -78,7 +79,7 @@
         display: inline-flex;
         align-items: center;
         gap: 8px;
-        padding: 4px 12px;
+        padding: 6px 14px;
         border-radius: 9999px;
         background: rgba(56, 189, 248, 0.1);
         border: 1px solid rgba(56, 189, 248, 0.3);
@@ -91,12 +92,10 @@
         height: 8px;
         border-radius: 50%;
         background-color: #eab308;
-        display: inline-block;
       }
-
       .status-dot.active {
-        background-color: #22c55e;
-        box-shadow: 0 0 8px #22c55e;
+        background-color: var(--accent-green);
+        box-shadow: 0 0 10px var(--accent-green);
       }
 
       main {
@@ -114,18 +113,18 @@
         flex: 0 0 640px;
         display: flex;
         flex-direction: column;
-        gap: 12px;
+        gap: 16px;
       }
 
       .stage-container {
         position: relative;
         width: 640px;
         height: 480px;
-        border-radius: 12px;
+        border-radius: 14px;
         overflow: hidden;
         background: #000;
         border: 1px solid var(--border-color);
-        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+        box-shadow: 0 15px 30px rgba(0, 0, 0, 0.5);
       }
 
       video {
@@ -135,19 +134,37 @@
         transform: scaleX(-1);
       }
 
+      .good-badge {
+        padding: 16px;
+        border-radius: 12px;
+        background: rgba(52, 211, 153, 0.15);
+        border: 1px solid var(--accent-green);
+        color: var(--accent-green);
+        font-size: 18px;
+        font-weight: 800;
+        text-align: center;
+        opacity: 0;
+        transform: scale(0.9);
+        transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      }
+      .good-badge.active {
+        opacity: 1;
+        transform: scale(1);
+        box-shadow: 0 0 20px rgba(52, 211, 153, 0.3);
+      }
+
       .log-panel {
         flex: 1;
         display: flex;
         flex-direction: column;
         background: var(--card-bg);
-        border-radius: 12px;
+        border-radius: 14px;
         border: 1px solid var(--border-color);
         overflow: hidden;
-        min-height: 0;
       }
 
       .log-header {
-        padding: 12px 16px;
+        padding: 14px 20px;
         border-bottom: 1px solid var(--border-color);
         display: flex;
         align-items: center;
@@ -156,8 +173,8 @@
       }
 
       .log-title {
-        font-weight: 600;
-        font-size: 14px;
+        font-size: 13px;
+        font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 0.05em;
         color: var(--text-secondary);
@@ -167,22 +184,20 @@
         background: transparent;
         border: 1px solid var(--border-color);
         color: var(--text-secondary);
-        padding: 4px 10px;
+        padding: 6px 12px;
         border-radius: 6px;
         font-size: 12px;
         cursor: pointer;
-        transition: all 0.2s ease;
       }
-
       .btn-clear:hover {
-        background: rgba(255, 255, 255, 0.05);
-        color: var(--text-primary);
+        background: rgba(255, 255, 255, 0.08);
+        color: #fff;
       }
 
       .log-content {
         flex: 1;
         overflow-y: auto;
-        padding: 12px 16px;
+        padding: 14px 20px;
         display: flex;
         flex-direction: column;
         gap: 8px;
@@ -198,62 +213,23 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        animation: fadeIn 0.2s ease-out;
       }
-
-      .log-entry.status {
-        background: var(--accent-glow);
-        border-color: rgba(56, 189, 248, 0.3);
-        color: var(--accent);
+      .log-entry.good {
+        background: rgba(52, 211, 153, 0.15);
+        border-color: rgba(52, 211, 153, 0.4);
+        color: var(--accent-green);
+        font-weight: 700;
       }
 
       .log-time {
         font-size: 11px;
         color: var(--text-secondary);
-        margin-left: 8px;
-      }
-
-      @keyframes fadeIn {
-        from {
-          opacity: 0;
-          transform: translateY(4px);
-        }
-        to {
-          opacity: 1;
-          transform: translateY(0);
-        }
-      }
-
-      @media (max-width: 900px) {
-        body {
-          overflow: auto;
-          height: auto;
-        }
-
-        main {
-          flex-direction: column;
-        }
-
-        .video-panel {
-          flex: none;
-          width: 100%;
-        }
-
-        .stage-container {
-          width: 100%;
-          height: auto;
-          aspect-ratio: 4 / 3;
-        }
-
-        .log-panel {
-          height: 300px;
-        }
       }
     </style>
   </head>
   <body>
     <header>
-      <h1>MudraJS Test Page</h1>
+      <h1>MudraJS Test — Custom "Good" Gesture Test</h1>
       <div class="status-pill">
         <span class="status-dot" id="statusDot"></span>
         <span id="statusText">Connecting...</span>
@@ -265,183 +241,86 @@
         <div class="stage-container">
           <video id="video" autoplay playsinline></video>
         </div>
+
+        <div class="good-badge" id="goodBadge">👍 "Good" Gesture Detected!</div>
       </div>
 
       <div class="log-panel">
         <div class="log-header">
-          <span class="log-title">Triggered Gestures</span>
+          <span class="log-title">Triggered Gesture Log</span>
           <button class="btn-clear" onclick="clearLogs()">Clear Log</button>
         </div>
         <div id="log" class="log-content">
-          <div class="log-entry status">
-            <span>Waiting for camera...</span>
+          <div class="log-entry">
+            <span>Waiting for hand camera input...</span>
           </div>
         </div>
       </div>
     </main>
 
     <script>
-      // 1. Destructure SDK tools and finger helper functions
-      const { MudraSDK, MediaPipeSource, isFingerExtended, isFingerCurled } =
-        Mudra;
+      const { MudraSDK, MediaPipeSource } = Mudra;
 
-      function log(msg, isStatus = false) {
-        const logContainer = document.getElementById("log");
-        const timeStr = new Date().toLocaleTimeString();
-
+      function log(msg, isGood = false) {
+        const container = document.getElementById("log");
         const entry = document.createElement("div");
-        entry.className = `log-entry ${isStatus ? "status" : ""}`;
+        entry.className = `log-entry ${isGood ? "good" : ""}`;
         entry.innerHTML = `
-                <span>${msg}</span>
-                <span class="log-time">${timeStr}</span>
-              `;
-
-        logContainer.appendChild(entry);
-        logContainer.scrollTop = logContainer.scrollHeight;
+          <span>${msg}</span>
+          <span class="log-time">${new Date().toLocaleTimeString()}</span>
+        `;
+        container.appendChild(entry);
+        container.scrollTop = container.scrollHeight;
       }
 
       function clearLogs() {
         document.getElementById("log").innerHTML = "";
       }
 
-      // 2. REGISTER YOUR CUSTOM STATIC GESTURE ("ThumbsUp")
-      Mudra.defaultRegistry.registerStaticGesture("ThumbsUp", (landmarks) => {
-        if (!landmarks || landmarks.length < 21) {
-          return { detected: false, confidence: 0 };
-        }
+      let badgeTimer = null;
+      function showGoodBadge() {
+        const badge = document.getElementById("goodBadge");
+        badge.classList.add("active");
+        if (badgeTimer) clearTimeout(badgeTimer);
+        badgeTimer = setTimeout(() => badge.classList.remove("active"), 1500);
+      }
 
-        // Simple natural checks using finger helper functions
-        const thumbOk = isFingerExtended(landmarks, "thumb");
-        const indexOk = isFingerCurled(landmarks, "index");
-        const middleOk = isFingerCurled(landmarks, "middle");
-        const ringOk = isFingerCurled(landmarks, "ring");
-        const pinkyOk = isFingerCurled(landmarks, "pinky");
-
-        if (thumbOk && indexOk && middleOk && ringOk && pinkyOk) {
-          return { detected: true, confidence: 0.95 }; // Detected!
-        }
-        return { detected: false, confidence: 0 };
-      });
-
-      Mudra.defaultRegistry.registerDynamicGesture("SwipeUp", {
-        evaluate: (trajectory) => {
-          const isUp = trajectory.direction === "up";
-          const isFast = trajectory.speed >= 0.8;
-          const isStraight = trajectory.straightness >= 0.7;
-          const isSignificant = Math.abs(trajectory.displacement.y) >= 0.2;
-          if (isUp && isFast && isStraight && isSignificant) {
-            return { detected: true, confidence: 0.9 };
-          }
-          return { detected: false, confidence: 0 };
-        },
-      });
-      Mudra.defaultRegistry.registerDynamicGesture("SwipeDown", {
-        evaluate: (trajectory) => {
-          const isDown = trajectory.direction === "down";
-          const isFast = trajectory.speed >= 0.8;
-          const isStraight = trajectory.straightness >= 0.7;
-          const isSignificant = Math.abs(trajectory.displacement.y) >= 0.2;
-          if (isDown && isFast && isStraight && isSignificant) {
-            return { detected: true, confidence: 0.9 };
-          }
-          return { detected: false, confidence: 0 };
-        },
-      });
-      // Register custom Wave gesture (Peak-to-Trough Oscillation)
-      Mudra.defaultRegistry.registerDynamicGesture("Wave", {
-        evaluate: (trajectory, buffer) => {
-          if (!buffer) return { detected: false, confidence: 0 };
-          const frames = buffer.getFrames();
-          if (frames.length < 6) return { detected: false, confidence: 0 };
-
-          // 1. Hand shape guard: check if fingers are open
-          const latestLm = frames[frames.length - 1].landmarks;
-          const isIndexExtended = Mudra.isFingerExtended(latestLm, "index");
-          const isMiddleExtended = Mudra.isFingerExtended(latestLm, "middle");
-          if (!isIndexExtended && !isMiddleExtended) {
-            return { detected: false, confidence: 0 }; // Reject closed fist waving
-          }
-
-          // 2. Track wrist X positions
-          const xs = frames.map((f) => f.landmarks[0].x);
-
-          // 3. Detect prominent direction reversals (peaks & troughs)
-          const peaks = [];
-          for (let i = 1; i < xs.length - 1; i++) {
-            const isLocalMax = xs[i] >= xs[i - 1] && xs[i] >= xs[i + 1];
-            const isLocalMin = xs[i] <= xs[i - 1] && xs[i] <= xs[i + 1];
-            if (isLocalMax || isLocalMin) {
-              if (
-                peaks.length === 0 ||
-                Math.abs(xs[i] - peaks[peaks.length - 1]) >= 0.04
-              ) {
-                peaks.push(xs[i]);
-              }
-            }
-          }
-
-          // Require at least 3 peaks (Left -> Right -> Left or Right -> Left -> Right)
-          if (peaks.length >= 3) {
-            const confidence = Math.min(1.0, 0.7 + peaks.length * 0.08);
-            return {
-              detected: true,
-              confidence: Math.round(confidence * 100) / 100,
-            };
-          }
-
-          return { detected: false, confidence: 0 };
-        },
-      });
-
-      // Register Custom Two-Hand Gesture (Double High Five)
-      Mudra.defaultRegistry.registerTwoHandGesture("DoubleHighFive", {
-        evaluate: (buffer) => {
-          const frames = buffer.getFrames();
-          const valid = frames.filter((f) => f.left && f.right);
-          if (valid.length < 3) return { detected: false, confidence: 0 };
-          const last = valid[valid.length - 1];
-          // Check if both hands are elevated in upper section of frame (y < 0.40)
-          const leftY = (last.left.landmarks[0].y + last.left.landmarks[9].y) / 2;
-          const rightY = (last.right.landmarks[0].y + last.right.landmarks[9].y) / 2;
-          if (leftY < 0.40 && rightY < 0.40) {
-            return { detected: true, confidence: 0.95 };
-          }
-          return { detected: false, confidence: 0 };
-        },
-      });
-
-      // 3. Create MudraSDK instance
+      // 1. Create SDK instance
       const sdk = new MudraSDK({
-        bufferWindowMs: 600,
-        cooldownMs: 600,
-        minConfidence: 0.65,
+        minConfidence: 0.5,
         twoHanded: true,
+        //syncLocalStorage: true, // Auto-syncs custom gestures created in Mudra Studio!
       });
 
-      // 4. Subscribe to Built-in AND Custom Gestures!
-      sdk.on("ThumbsUp", (e) => log(`👍 ThumbsUp on ${e.handedness} hand`)); // 👈 Custom Gesture
-      sdk.on("OpenPalm", (e) => log(`✋ OpenPalm on ${e.handedness} hand`));
-      sdk.on("Fist", (e) => log(`✊ Fist on ${e.handedness} hand`));
-      sdk.on("PincerGrip", (e) => log(`💉 PincerGrip on ${e.handedness} hand`));
-      sdk.on("Click", (e) => log(`👇 Click on ${e.handedness} hand`));
-      sdk.on("Peace Sign", (e) => log(`✌️ Peace Sign ${e.handedness}`));
-      sdk.on("SwipeLeft", (e) => log(`⬅️ SwipeLeft on ${e.handedness} hand`));
-      sdk.on("SwipeRight", (e) => log(`➡️ SwipeRight on ${e.handedness} hand`));
-      sdk.on("SwipeUp", (e) => log(`⬆️ SwipeUp on ${e.handedness} hand`));
-      sdk.on("SwipeDown", (e) => log(`⬇️ SwipeDown on ${e.handedness} hand`));
-      sdk.on("Wave", (e) => log(`👋 Wave on ${e.handedness} hand`));
-      sdk.on("Clap", () => log(`👏 Clap detected (Both hands)`));
-      sdk.on("Stretch", () =>
-        log(`↔️ Stretch / Zoom In detected (Both hands)`),
-      );
-      sdk.on("Compress", () =>
-        log(`↕️ Compress / Zoom Out detected (Both hands)`),
-      );
-      sdk.on("DoubleHighFive", () =>
-        log(`🙌 Double High Five detected (Both hands)`),
-      );
+      // 2. Subscribe to your custom "Good" gesture!
+      sdk.on("Good", (e) => {
+        log(`👍 "Good" Gesture Detected on ${e.handedness || "hand"}!`, true);
+        showGoodBadge();
+      });
 
-      // 5. Connect to camera with built-in skeleton overlay
+      MudraSDK.loadMudraFile("../gesture-sdk/src/mudras/two_hand/Stretch.json");
+      // 3. Subscribe to built-in gestures
+
+      sdk.on("OpenPalm", (e) =>
+        log(`✋ OpenPalm on ${e.handedness || "hand"}`),
+      );
+      sdk.on("Fist", (e) => log(`✊ Fist on ${e.handedness || "hand"}`));
+      sdk.on("Point", (e) => log(`👆 Point on ${e.handedness || "hand"}`));
+      sdk.on("Peace Sign", (e) =>
+        log(`✌️ Peace Sign on ${e.handedness || "hand"}`),
+      );
+      sdk.on("SwipeLeft", (e) => log(`⬅️ SwipeLeft`));
+      sdk.on("SwipeRight", (e) => log(`➡️ SwipeRight`));
+      sdk.on("Four", (e) => log(`➡️ Four`));
+
+      //Two-Hand events
+      sdk.on("DoubleOpenPalm", (e) => log("👐 DoubleOpenPalm Detected!"));
+      sdk.on("HeartPose", (e) => log("💖 HeartPose Detected!"));
+      sdk.on("TSign", (e) => log("✝️ TSign Detected!"));
+
+      sdk.on("Stretch", (e) => log("✝️ Stretch Detected!"));
+
+      // 4. Start camera with skeleton overlay helper
       const videoElement = document.getElementById("video");
       const source = new MediaPipeSource(sdk, {
         videoElement,
@@ -453,13 +332,12 @@
         .start()
         .then(() => {
           document.getElementById("statusDot").classList.add("active");
-          document.getElementById("statusText").textContent = "Camera Active";
-          log("✅ Camera & Custom Gesture active!", true);
+          document.getElementById("statusText").textContent = "Camera Ready";
+          log("✅ MudraSDK active with 'Good' gesture loaded!");
         })
         .catch((err) => {
           document.getElementById("statusText").textContent = "Camera Error";
-          log(`❌ Camera error: ${err.message || err}`, true);
-          console.error("MediaPipeSource start error:", err);
+          log(`❌ Camera error: ${err.message || err}`);
         });
     </script>
   </body>

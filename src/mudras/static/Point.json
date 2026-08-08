@@ -1,0 +1,9 @@
+{
+  "version": "1.0",
+  "name": "Point",
+  "type": "static",
+  "data": [
+    [0.98, 0.16, 0.15, 0.18, 0.20]
+  ],
+  "threshold": 0.20
+}

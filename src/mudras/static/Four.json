@@ -1,0 +1,17 @@
+{
+  "version": "1.0",
+  "name": "Four",
+  "type": "static",
+  "handedness": "Any",
+  "data": [
+    [
+      0.9624,
+      0.9604,
+      0.9733,
+      0.9676,
+      0.4227
+    ]
+  ],
+  "threshold": 0.3,
+  "createdAt": "2026-08-04T08:49:32.750Z"
+}

@@ -1,23 +1,42 @@
 import { GestureRegistry, defaultRegistry } from "../registry/GestureRegistry";
-import { isOpenPalm, isFist, isPoint, isPinch, isPeaceSign, isShoot } from "./static";
+import { MudraFile } from "../types/MudraFile";
 import { evaluateSwipeLeft, evaluateSwipeRight } from "./dynamic/swipe";
-import { evaluateClick } from "./dynamic/click";
-import { evaluateClap, evaluateStretch, evaluateCompress } from "./dynamic/twoHand";
+
+import OpenPalmJson from "../mudras/static/OpenPalm.json";
+import FistJson from "../mudras/static/Fist.json";
+import PeaceSignJson from "../mudras/static/PeaceSign.json";
+import ShootJson from "../mudras/static/Shoot.json";
+import PointJson from "../mudras/static/Point.json";
+import PinchJson from "../mudras/static/Pinch.json";
+import PincerGripJson from "../mudras/static/PincerGrip.json";
+import ThreeFingerGripJson from "../mudras/static/ThreeFingerGrip.json";
+import DoubleOpenPalmJson from "../mudras/two_hand/DoubleOpenPalm.json";
+import HeartPoseJson from "../mudras/two_hand/HeartPose.json";
+
+const BUILTIN_STATIC_MUDRAS: MudraFile[] = [
+  OpenPalmJson as MudraFile,
+  FistJson as MudraFile,
+  PeaceSignJson as MudraFile,
+  ShootJson as MudraFile,
+  PointJson as MudraFile,
+  PinchJson as MudraFile,
+  PincerGripJson as MudraFile,
+  ThreeFingerGripJson as MudraFile,
+  DoubleOpenPalmJson as MudraFile,
+  HeartPoseJson as MudraFile,
+];
 
 /**
- * Registers all built-in static, dynamic, and two-hand gesture classifiers into the specified registry.
+ * Registers all built-in static .mudra JSON files and dynamic gestures into the specified registry.
  * By default registers into defaultRegistry.
  */
 export function registerBuiltInGestures(registry: GestureRegistry = defaultRegistry): void {
-  // Built-in Static Gestures
-  registry.overrideGesture("OpenPalm", isOpenPalm);
-  registry.overrideGesture("Fist", isFist);
-  registry.overrideGesture("Point", isPoint);
-  registry.overrideGesture("Pinch", isPinch);
-  registry.overrideGesture("Peace Sign", isPeaceSign);
-  registry.overrideGesture("Shoot", isShoot);
+  // Static Gestures loaded directly from JSON files in src/mudras/static/
+  for (const mudraFile of BUILTIN_STATIC_MUDRAS) {
+    registry.registerMudraFile(mudraFile);
+  }
 
-  // Built-in Dynamic Gestures
+  // Dynamic Gestures
   registry.overrideDynamicGesture("SwipeLeft", {
     evaluate: evaluateSwipeLeft,
     windowMs: 600,
@@ -28,28 +47,6 @@ export function registerBuiltInGestures(registry: GestureRegistry = defaultRegis
     evaluate: evaluateSwipeRight,
     windowMs: 600,
     cooldownMs: 700,
-  });
-
-  registry.overrideDynamicGesture("Click", {
-    evaluate: (_trajectory, buffer) => (buffer ? evaluateClick(buffer) : { detected: false, confidence: 0 }),
-    windowMs: 600,
-    cooldownMs: 450,
-  });
-
-  // Built-in Two-Hand Gestures
-  registry.overrideTwoHandGesture("Clap", {
-    evaluate: evaluateClap,
-    cooldownMs: 800,
-  });
-
-  registry.overrideTwoHandGesture("Stretch", {
-    evaluate: evaluateStretch,
-    cooldownMs: 800,
-  });
-
-  registry.overrideTwoHandGesture("Compress", {
-    evaluate: evaluateCompress,
-    cooldownMs: 800,
   });
 }
 

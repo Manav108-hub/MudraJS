@@ -1,0 +1,9 @@
+{
+  "version": "1.0",
+  "name": "PincerGrip",
+  "type": "static",
+  "data": [
+    [0.46, 0.25, 0.25, 0.25, 0.48]
+  ],
+  "threshold": 0.30
+}

@@ -1,4 +1,4 @@
-import { GestureSDK } from "../src/sdk/GestureSDK";
+import { MudraSDK as GestureSDK } from "../src/sdk/MudraSDK";
 import { FrameFeatures, Landmark, LANDMARK } from "../src/types";
 
 // --- Helpers ---
