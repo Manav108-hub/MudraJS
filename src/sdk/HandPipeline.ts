@@ -2,7 +2,6 @@ import {
   Landmark,
   HandFrame,
   GestureEvent,
-  StrokeEvent,
   FrameFeatures,
   StaticGestureName,
   GestureName,
@@ -16,11 +15,6 @@ import { DynamicGestureEngine, DynamicEngineResult } from "../gestures/dynamic";
 import { defaultRegistry } from "../registry/GestureRegistry";
 import { angleBetweenVectors, subtract, Vec3 } from "../utils/vectorMath";
 
-/** Stroke event names — these carry trajectory data. */
-const STROKE_EVENTS = new Set<DynamicGestureName>([
-  "strokeStart",
-  "strokeComplete",
-]);
 
 /**
  * Per-hand event — wraps a gesture/event result with handedness so the
@@ -29,7 +23,7 @@ const STROKE_EVENTS = new Set<DynamicGestureName>([
 export interface HandPipelineEvent {
   type: "static" | "staticClear" | "dynamic" | "handFound" | "handLost";
   gesture?: GestureName | DynamicGestureName;
-  event?: GestureEvent | StrokeEvent;
+  event?: GestureEvent;
   handedness: "Left" | "Right";
 }
 
@@ -82,8 +76,6 @@ export class HandPipeline {
     this.dynamicEngine = new DynamicGestureEngine(
       options.bufferWindowMs ?? 600,
       options.cooldownMs ?? 700,
-      options.strokeConfig,
-      this.customTemplates,
     );
   }
 
@@ -232,7 +224,7 @@ export class HandPipeline {
     const toolAxis = subtract(middleTip, wrist);
     const toolAngle = angleBetweenVectors(toolAxis, this.referenceVector);
 
-    const depth = landmarks[LANDMARK.INDEX_MCP].z - landmarks[LANDMARK.INDEX_TIP].z;
+
 
     let velocity = 0;
     if (this.prevWrist !== null) {
@@ -253,7 +245,6 @@ export class HandPipeline {
       landmarks,
       gripType,
       toolAngle,
-      depth,
       velocity,
       handedness: this.handedness,
       featureVector,
@@ -304,19 +295,7 @@ export class HandPipeline {
     result: DynamicEngineResult,
     timestamp: number,
     landmarks: Landmark[],
-  ): GestureEvent | StrokeEvent {
-    if (STROKE_EVENTS.has(result.gesture)) {
-      return {
-        gesture: result.gesture,
-        timestamp,
-        landmarks,
-        handedness: this.handedness,
-        direction: result.direction ?? "right",
-        straightness: result.straightness ?? 0,
-        speed: result.speed ?? 0,
-      } as StrokeEvent;
-    }
-
+  ): GestureEvent {
     return {
       gesture: result.gesture as GestureName,
       timestamp,

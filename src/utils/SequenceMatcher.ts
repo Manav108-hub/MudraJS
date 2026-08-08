@@ -27,7 +27,8 @@ export class SequenceMatcher {
     mudraFile: MudraFile,
     handedness?: "Left" | "Right"
   ): { detected: boolean; confidence: number } {
-    if (!landmarks || landmarks.length < 21 || mudraFile.type !== "static" || !mudraFile.data?.length) {
+    const isStaticType = mudraFile.type === "one_hand_static" || mudraFile.type === "static";
+    if (!landmarks || landmarks.length < 21 || !isStaticType || !mudraFile.data?.length) {
       return { detected: false, confidence: 0 };
     }
 
@@ -134,10 +135,11 @@ export class SequenceMatcher {
     mudraFile: MudraFile,
     handedness?: "Left" | "Right"
   ): { detected: boolean; confidence: number } {
+    const isDynamicType = mudraFile.type === "one_hand_dynamic" || mudraFile.type === "dynamic";
     if (
       !liveBuffer ||
       liveBuffer.length < 5 ||
-      mudraFile.type !== "dynamic" ||
+      !isDynamicType ||
       !mudraFile.data ||
       mudraFile.data.length < 3
     ) {
@@ -206,12 +208,13 @@ export class SequenceMatcher {
     rightLiveBuffer: { vector: number[]; wrist: Landmark }[],
     mudraFile: MudraFile
   ): { detected: boolean; confidence: number } {
+    const isTwoHandDynamicType = mudraFile.type === "two_hand_dynamic" || (mudraFile.handsCount === 2 && (mudraFile.type === "one_hand_dynamic" || mudraFile.type === "dynamic"));
     if (
       !leftLiveBuffer ||
       !rightLiveBuffer ||
       leftLiveBuffer.length < 5 ||
       rightLiveBuffer.length < 5 ||
-      (mudraFile.type !== "two_hand_dynamic" && mudraFile.handsCount !== 2) ||
+      !isTwoHandDynamicType ||
       !mudraFile.twoHandData
     ) {
       return { detected: false, confidence: 0 };

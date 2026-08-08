@@ -1,5 +1,7 @@
 import { MudraSDK as GestureSDK } from "../src/sdk/MudraSDK";
 import { GestureEvent, Landmark } from "../src/types";
+import { defaultRegistry } from "../src/registry/GestureRegistry";
+import { registerBuiltInGestures } from "../src/gestures/builtins";
 
 // --- Helpers ---
 
@@ -243,6 +245,20 @@ console.log("\n--- Test 7: reset() ---");
   // After reset, hand presence tracking restarts from scratch
   sdk.processFrame(buildHand("openPalm"), 6100);
   assert(foundCount === 2, "handFound emitted again after reset (fresh state)");
+}
+
+// ==========================================================================
+// Test 8: builtin: false clears registry
+// ==========================================================================
+console.log("\n--- Test 8: builtin: false ---");
+{
+  assert(defaultRegistry.hasGesture("OpenPalm") === true, "OpenPalm present before clear");
+  new GestureSDK({ builtin: false });
+  assert(defaultRegistry.hasGesture("OpenPalm") === false, "builtin: false clears OpenPalm");
+  assert(defaultRegistry.getAllMudraFiles().size === 0, "defaultRegistry mudraFiles cleared");
+
+  // Re-register built-ins so remaining/subsequent tests pass
+  registerBuiltInGestures(defaultRegistry);
 }
 
 // ==========================================================================

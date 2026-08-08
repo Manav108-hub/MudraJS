@@ -113,7 +113,7 @@ export class MudraRecorder {
     const mudraFile: MudraFile = {
       version: "1.0",
       name: name.trim() || "CustomStaticGesture",
-      type: "static",
+      type: "one_hand_static",
       handedness: options.handedness || "Any",
       data: [averagedVector],
       threshold: 0.30,
@@ -305,7 +305,7 @@ export class MudraRecorder {
     const mudraFile: MudraFile = {
       version: "1.0",
       name: name.trim() || "CustomDynamicGesture",
-      type: "dynamic",
+      type: "one_hand_dynamic",
       handedness: options.handedness || "Any",
       data: vectorSequence,
       trajectory,

@@ -27,17 +27,21 @@ export class GestureRegistry {
     const name = mudraFile.name;
     this.mudraFiles.set(name, mudraFile);
 
-    if (mudraFile.type === "static" || (mudraFile.type === "two_hand_static" && mudraFile.handsCount === 1)) {
+    const isOneHandStatic = mudraFile.type === "one_hand_static" || mudraFile.type === "static" || (mudraFile.type === "two_hand_static" && mudraFile.handsCount === 1);
+    const isTwoHandStatic = mudraFile.type === "two_hand_static" || (mudraFile.handsCount === 2 && (mudraFile.type === "static" || mudraFile.type === "one_hand_static"));
+    const isOneHandDynamic = mudraFile.type === "one_hand_dynamic" || mudraFile.type === "dynamic";
+
+    if (isOneHandStatic) {
       const classifier: StaticGestureClassifier = (landmarks) =>
         SequenceMatcher.matchStatic(landmarks, mudraFile);
       this.overrideGesture(name, classifier);
-    } else if (mudraFile.type === "two_hand_static" || mudraFile.handsCount === 2) {
-      const classifier: StaticGestureClassifier = (leftLandmarks) => {
+    } else if (isTwoHandStatic) {
+      const classifier: StaticGestureClassifier = () => {
         // Will be evaluated in two-hand pipeline
         return { detected: false, confidence: 0 };
       };
       this.overrideGesture(name, classifier);
-    } else if (mudraFile.type === "dynamic") {
+    } else if (isOneHandDynamic) {
       const config: DynamicGestureConfig = {
         evaluate: (_trajectory, buffer) => {
           if (!buffer) return { detected: false, confidence: 0 };

@@ -350,10 +350,11 @@ export class MediaPipeSource {
       const validHands: { landmarks: any[]; score?: number; rawLabel?: string }[] = [];
 
       for (let i = 0; i < results.multiHandLandmarks.length; i++) {
-        const landmarks = results.multiHandLandmarks[i];
+        const rawLms = results.multiHandLandmarks[i];
         const score = results.multiHandedness?.[i]?.score;
-        if (!this.isValidHandLandmarks(landmarks, score)) continue;
+        if (!this.isValidHandLandmarks(rawLms, score)) continue;
 
+        const landmarks = this.mirrorLandmarksIfNeeded(rawLms);
         const rawLabel = results.multiHandedness?.[i]?.label;
         validHands.push({ landmarks, score, rawLabel });
       }
@@ -364,14 +365,8 @@ export class MediaPipeSource {
       if (validHands.length >= 2) {
         // Sort by X-coordinate of wrist (landmarks[0].x) for robust dual hand assignment
         const sorted = [...validHands].sort((a, b) => a.landmarks[0].x - b.landmarks[0].x);
-        const isFrontCamera = this.options.facingMode === "user";
-        if (isFrontCamera) {
-          right = { landmarks: sorted[0].landmarks, confidence: sorted[0].score };
-          left = { landmarks: sorted[1].landmarks, confidence: sorted[1].score };
-        } else {
-          left = { landmarks: sorted[0].landmarks, confidence: sorted[0].score };
-          right = { landmarks: sorted[1].landmarks, confidence: sorted[1].score };
-        }
+        left = { landmarks: sorted[0].landmarks, confidence: sorted[0].score };
+        right = { landmarks: sorted[1].landmarks, confidence: sorted[1].score };
       } else if (validHands.length === 1) {
         const h = validHands[0];
         const physicalHandedness = this.getPhysicalHandedness(h.rawLabel);
@@ -391,12 +386,22 @@ export class MediaPipeSource {
     }
 
     // Single-hand mode (original path)
-    const landmarks = results.multiHandLandmarks[0];
+    const rawLms = results.multiHandLandmarks[0];
+    const landmarks = this.mirrorLandmarksIfNeeded(rawLms);
     const rawLabel = results.multiHandedness?.[0]?.label;
     const handedness = this.getPhysicalHandedness(rawLabel);
     const confidence = results.multiHandedness?.[0]?.score;
 
     this.sdk.processFrame(landmarks, Date.now(), handedness, confidence);
+  }
+
+  /** Mirror X coordinates for front-facing selfie cameras to match CSS transform: scaleX(-1) visual orientation. */
+  private mirrorLandmarksIfNeeded(landmarks: any[]): any[] {
+    if (this.options.facingMode !== "user" || !landmarks) return landmarks;
+    return landmarks.map((p) => ({
+      ...p,
+      x: 1.0 - p.x,
+    }));
   }
 
   /**

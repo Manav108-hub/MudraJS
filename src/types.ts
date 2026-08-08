@@ -127,6 +127,8 @@ export interface SDKEventMap {
 }
 
 export interface MudraSDKOptions {
+  /** If false, clears all built-in gestures from the registry on init so only user-registered gestures exist. Default true. */
+  builtin?: boolean;
   staticHysteresis?: number;
   bufferWindowMs?: number;
   cooldownMs?: number;

@@ -4,10 +4,21 @@
   "type": "two_hand_static",
   "handsCount": 2,
   "twoHandData": {
-    "left": [0.45, 0.45, 0.25, 0.25, 0.80],
-    "right": [0.45, 0.45, 0.25, 0.25, 0.80]
+    "left": [
+      0.5605,
+      0.3838,
+      0.3371,
+      0.4194,
+      1
+    ],
+    "right": [
+      0.4928,
+      0.3893,
+      0.4035,
+      0.4044,
+      0.9456
+    ]
   },
-  "interHandDistance": 0.35,
-  "spatialRelation": "Touching",
-  "threshold": 0.30
+  "threshold": 0.3,
+  "createdAt": "2026-08-06T07:32:10.143Z"
 }

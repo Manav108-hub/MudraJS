@@ -12,10 +12,18 @@ export interface TwoHandSequenceData {
   right: number[][];
 }
 
+export type GestureType =
+  | "one_hand_static"
+  | "two_hand_static"
+  | "one_hand_dynamic"
+  | "two_hand_dynamic"
+  | "static"
+  | "dynamic";
+
 export interface MudraFile {
   version: "1.0";
   name: string;
-  type: "static" | "dynamic" | "two_hand_static" | "two_hand_dynamic";
+  type: GestureType;
   /** Number of hands required: 1 (single-hand) or 2 (two-hand). Default 1. */
   handsCount?: 1 | 2;
   /** Which hand the gesture applies to (for single-hand): "Left", "Right", or "Any" (default "Any"). */

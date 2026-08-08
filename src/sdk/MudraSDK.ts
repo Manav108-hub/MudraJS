@@ -38,6 +38,11 @@ export class MudraSDK extends EventEmitter {
     this.options = options;
     this.twoHanded = options.twoHanded ?? false;
 
+    // Clear built-in gestures if builtin: false is explicitly requested
+    if (options.builtin === false) {
+      defaultRegistry.clear();
+    }
+
     // Auto-register custom gestures passed in options
     if (options.gestures && Array.isArray(options.gestures)) {
       for (const gesture of options.gestures) {
@@ -196,7 +201,8 @@ export class MudraSDK extends EventEmitter {
         }));
 
         for (const [name, file] of defaultRegistry.getAllMudraFiles()) {
-          if (file.handsCount === 2 || file.type === "two_hand_static" || file.type === "two_hand_dynamic") {
+          const isTwoHand = file.handsCount === 2 || file.type === "two_hand_static" || file.type === "two_hand_dynamic";
+          if (isTwoHand) {
             let match = { detected: false, confidence: 0 };
             if (file.type === "two_hand_dynamic") {
               match = SequenceMatcher.matchTwoHandDynamic(leftBuffer, rightBuffer, file);
